@@ -7,9 +7,9 @@
 
 $db_host = 'localhost';
 $db_port = '5432';
-$db_name = 'YOUR_DATABASE_NAME';      // <-- change me
+$db_name = 'cms_db';      // <-- change me
 $db_user = 'postgres';                // <-- change me
-$db_pass = 'YOUR_PASSWORD';           // <-- change me
+$db_pass = 'sembe';           // <-- change me
 
 try {
     $pdo = new PDO(
