@@ -13,9 +13,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id']) && isset($_POST
     }
     $id = (int) $_POST['id'];
 
-    // Prepared statement to prevent SQL injection
-    pg_prepare($pdo, "del_task", "DELETE FROM tasks WHERE task_id = $1");
-    pg_execute($pdo, "del_task", array($id));
+    try {
+        // Prepared statement to prevent SQL injection
+        $stmt = $pdo->prepare("DELETE FROM tasks WHERE task_id = ?");
+        $stmt->execute([$id]);
+    } catch (PDOException $e) {
+        // Optional: Log the error if needed. 
+        // We let it fail silently here to match the original behavior, then redirect.
+    }
 }
 
 header("Location: tasks.php");

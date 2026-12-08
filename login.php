@@ -13,20 +13,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
     $email = trim($_POST['email']);
     $password = $_POST['password'];
 
-    $result = pg_prepare($pdo, "login", "SELECT user_id, full_name, password FROM users WHERE email = $1");
-    $result = pg_execute($pdo, "login", array($email));
+    try {
+        // PDO Prepare and Execute
+        $stmt = $pdo->prepare("SELECT user_id, full_name, password FROM users WHERE email = ?");
+        $stmt->execute([$email]);
+        
+        // Fetch the user row (returns false if no user found)
+        $user = $stmt->fetch();
 
-    if (pg_num_rows($result) > 0) {
-        $user = pg_fetch_assoc($result);
-        if (password_verify($password, $user['password'])) {
+        // Check if user exists AND the password matches
+        if ($user && password_verify($password, $user['password'])) {
             session_regenerate_id(true);
             $_SESSION['user_id'] = $user['user_id'];
             $_SESSION['full_name'] = $user['full_name'];
             header("Location: dashboard.php");
             exit();
+        } else {
+            $error = "Invalid email or password.";
         }
+    } catch (PDOException $e) {
+        $error = "Database error: " . $e->getMessage();
     }
-    $error = "Invalid email or password.";
 }
 ?>
 <!DOCTYPE html>

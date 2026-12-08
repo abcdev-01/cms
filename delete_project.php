@@ -10,11 +10,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id']) && isset($_POST
     if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
         die("CSRF validation failed.");
     }
+    
     $id = (int) $_POST['id'];
-    $res = pg_prepare($pdo, "del_proj", "DELETE FROM projects WHERE project_id = $1");
-    $res = pg_execute($pdo, "del_proj", array($id));
-    if (!$res) {
-        // log error
+    
+    try {
+        // PDO Prepare and Execute
+        $stmt = $pdo->prepare("DELETE FROM projects WHERE project_id = ?");
+        $res = $stmt->execute([$id]);
+        
+        if (!$res) {
+            // log error
+        }
+    } catch (PDOException $e) {
+        // Optional: Log the error or die($e->getMessage());
+        // Since the original code just silently failed and redirected, we'll do the same.
     }
 }
 header("Location: projects.php");
