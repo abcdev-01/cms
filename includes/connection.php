@@ -5,8 +5,8 @@ $dbname = "cms_db";
 $user = "postgres";
 $password = "sembe";  
 
-$conn = pg_connect("host=$host port=$port dbname=$dbname user=$user password=$password");
-if (!$conn) {
-    die("Database connection failed: " . pg_last_error());
+$conn = @pg_connect("host=localhost port=5432 dbname=YOUR_DB user=YOUR_USER password=YOUR_PASS");
+if ($conn === false) {
+    $err = error_get_last();
+    die('DB connection failed: ' . ($err['message'] ?? 'unknown error'));
 }
-?>
