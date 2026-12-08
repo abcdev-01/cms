@@ -19,5 +19,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id']) && isset($_POST
 }
 
 header("Location: categories.php");
-exit();
+exit();                                                        
 ?>

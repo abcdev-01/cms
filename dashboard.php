@@ -10,7 +10,7 @@ if (!isset($_SESSION['user_id'])) {
 $total_projects = pg_fetch_assoc(pg_query($conn, "SELECT COUNT(*) AS n FROM projects"))['n'];
 $total_tasks = pg_fetch_assoc(pg_query($conn, "SELECT COUNT(*) AS n FROM tasks"))['n'];
 $completed = pg_fetch_assoc(pg_query($conn, "SELECT COUNT(*) AS n FROM tasks WHERE status='Completed'"))['n'];
-$pending = pg_fetch_assoc(pg_query($conn, "SELECT COUNT(*) AS n FROM tasks WHERE status='Pending' OR status='In Progress'"))['n'];
+$pending =       (pg_query($conn, "SELECT COUNT(*) AS n FROM tasks WHERE status='Pending' OR status='In Progress'"))['n'];
 
 $recent_tasks = pg_query($conn, "SELECT t.task_title, p.project_name, u.full_name AS assigned_to, t.status
                                  FROM tasks t
