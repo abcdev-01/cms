@@ -1,0 +1,64 @@
+-- Create database (if needed)
+-- CREATE DATABASE taskflow_db;
+
+-- Users table
+CREATE TABLE users (
+    user_id SERIAL PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Projects
+CREATE TABLE projects (
+    project_id SERIAL PRIMARY KEY,
+    project_name VARCHAR(100) NOT NULL,
+    description TEXT,
+    start_date DATE,
+    end_date DATE,
+    created_by INT REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Categories (task types)
+CREATE TABLE categories (
+    category_id SERIAL PRIMARY KEY,
+    category_name VARCHAR(50) NOT NULL,
+    color VARCHAR(7) DEFAULT '#6c757d'
+);
+
+-- Tasks
+CREATE TABLE tasks (
+    task_id SERIAL PRIMARY KEY,
+    task_title VARCHAR(200) NOT NULL,
+    description TEXT,
+    project_id INT REFERENCES projects(project_id) ON DELETE CASCADE,
+    category_id INT REFERENCES categories(category_id) ON DELETE SET NULL,
+    assigned_to INT REFERENCES users(user_id) ON DELETE SET NULL,
+    priority VARCHAR(20) DEFAULT 'Medium',
+    status VARCHAR(20) DEFAULT 'Pending',   -- Pending, In Progress, Completed, Blocked
+    due_date DATE,
+    created_by INT REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Task progress (history of status changes)
+CREATE TABLE task_progress (
+    progress_id SERIAL PRIMARY KEY,
+    task_id INT REFERENCES tasks(task_id) ON DELETE CASCADE,
+    status VARCHAR(20) NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    notes TEXT
+);
+
+-- Insert default admin user (password: admin123)
+INSERT INTO users (full_name, email, password) 
+VALUES ('Administrator', 'admin@example.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+
+-- Insert default categories
+INSERT INTO categories (category_name, color) VALUES 
+('Bug', '#dc3545'),
+('Feature', '#0d6efd'),
+('Improvement', '#198754'),
+('Task', '#6c757d');
