@@ -1,6 +1,7 @@
 <?php
 session_start();
 include("includes/connection.php");
+
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit();
@@ -10,19 +11,36 @@ $success = $error = '';
 $csrf_token = bin2hex(random_bytes(32));
 $_SESSION['csrf_token'] = $csrf_token;
 
+// --- HANDLE FORM SUBMISSION ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_category'])) {
     if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) die("CSRF validation failed.");
     $name = trim($_POST['category_name']);
     $color = trim($_POST['color']);
 
-    $result = pg_prepare($conn, "add_cat", "INSERT INTO categories (category_name, color) VALUES ($1, $2)");
-    $result = pg_execute($conn, "add_cat", array($name, $color));
-    if ($result) $success = "Category added.";
-    else $error = "Failed to add category.";
+    try {
+        // PDO Prepare and Execute
+        $stmt = $pdo->prepare("INSERT INTO categories (category_name, color) VALUES (?, ?)");
+        $result = $stmt->execute([$name, $color]);
+        
+        if ($result) {
+            $success = "Category added.";
+        } else {
+            $error = "Failed to add category.";
+        }
+    } catch (PDOException $e) {
+        $error = "Database error: " . $e->getMessage();
+    }
 }
 
-$categories = pg_query($conn, "SELECT * FROM categories ORDER BY category_id");
-$total = pg_num_rows($categories);
+// --- FETCH CATEGORIES ---
+try {
+    // PDO Query (No $pdo inside the string)
+    $stmt = $pdo->query("SELECT * FROM categories ORDER BY category_id");
+    $categories = $stmt->fetchAll(); // Fetch all rows as an array
+    $total = count($categories);     // Count the array instead of pg_num_rows
+} catch (PDOException $e) {
+    die("Error fetching categories: " . $e->getMessage());
+}
 
 $page_title = "Categories";
 $active_page = "categories";
@@ -65,7 +83,8 @@ include("includes/header.php");
             <tbody>
                 <?php if ($total === 0): ?>
                     <tr><td colspan="4" class="table-empty">No categories</td></tr>
-                <?php else: while ($row = pg_fetch_assoc($categories)): ?>
+                <?php else: ?>
+                    <?php foreach ($categories as $row): ?> <!-- Use foreach instead of pg_fetch_assoc -->
                     <tr>
                         <td><?= $row['category_id'] ?></td>
                         <td><span style="display:inline-block;width:12px;height:12px;background:<?= htmlspecialchars($row['color']) ?>;border-radius:2px;margin-right:8px;"></span><?= htmlspecialchars($row['category_name']) ?></td>
@@ -78,7 +97,8 @@ include("includes/header.php");
                             </form>
                         </td>
                     </tr>
-                <?php endwhile; endif; ?>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </tbody>
         </table>
     </div>

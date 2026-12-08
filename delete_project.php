@@ -11,8 +11,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id']) && isset($_POST
         die("CSRF validation failed.");
     }
     $id = (int) $_POST['id'];
-    $res = pg_prepare($conn, "del_proj", "DELETE FROM projects WHERE project_id = $1");
-    $res = pg_execute($conn, "del_proj", array($id));
+    $res = pg_prepare($pdo, "del_proj", "DELETE FROM projects WHERE project_id = $1");
+    $res = pg_execute($pdo, "del_proj", array($id));
     if (!$res) {
         // log error
     }

@@ -14,8 +14,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id']) && isset($_POST
     $id = (int) $_POST['id'];
 
     // Prepared statement to prevent SQL injection
-    pg_prepare($conn, "del_cat", "DELETE FROM categories WHERE category_id = $1");
-    pg_execute($conn, "del_cat", array($id));
+    pg_prepare($pdo, "del_cat", "DELETE FROM categories WHERE category_id = $1");
+    pg_execute($pdo, "del_cat", array($id));
 }
 
 header("Location: categories.php");

@@ -21,22 +21,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_project'])) {
     $end = !empty($_POST['end_date']) ? $_POST['end_date'] : null;
     $created_by = $_SESSION['user_id'];
 
-    $result = pg_prepare(
-        $conn,
-        "add_project",
-        "INSERT INTO projects (project_name, description, start_date, end_date, created_by) VALUES ($1, $2, $3, $4, $5)"
-    );
-    $result = pg_execute($conn, "add_project", array($name, $desc, $start, $end, $created_by));
-    if ($result) {
-        $success = "Project <strong>" . htmlspecialchars($name) . "</strong> added successfully.";
-    } else {
-        $error = "Failed to add project.";
+    try {
+        // PDO Prepare and Execute
+        $stmt = $pdo->prepare("INSERT INTO projects (project_name, description, start_date, end_date, created_by) VALUES (?, ?, ?, ?, ?)");
+        $result = $stmt->execute([$name, $desc, $start, $end, $created_by]);
+        
+        if ($result) {
+            $success = "Project <strong>" . htmlspecialchars($name) . "</strong> added successfully.";
+        } else {
+            $error = "Failed to add project.";
+        }
+    } catch (PDOException $e) {
+        $error = "Database error: " . $e->getMessage();
     }
 }
 
 // Fetch projects
-$projects = pg_query($conn, "SELECT * FROM projects ORDER BY project_id DESC");
-$total = pg_num_rows($projects);
+try {
+    $stmt = $pdo->query("SELECT * FROM projects ORDER BY project_id DESC");
+    $projects = $stmt->fetchAll();
+    $total = count($projects);
+} catch (PDOException $e) {
+    die("Error fetching projects: " . $e->getMessage());
+}
 
 $page_title = "Projects";
 $page_subtitle = "Manage all projects";
@@ -127,24 +134,14 @@ include("includes/header.php");
                         <tr>
                             <td colspan="6" class="table-empty"><i class="bi bi-folder-x"></i> No projects yet</td>
                         </tr>
-                    <?php else:
-                        while ($row = pg_fetch_assoc($projects)): ?>
+                    <?php else: ?>
+                        <?php foreach ($projects as $row): ?>
                             <tr>
-                                <td>
-                                    <?= $row['project_id'] ?>
-                                </td>
-                                <td><strong>
-                                        <?= htmlspecialchars($row['project_name']) ?>
-                                    </strong></td>
-                                <td>
-                                    <?= htmlspecialchars($row['description'] ?: '—') ?>
-                                </td>
-                                <td>
-                                    <?= $row['start_date'] ? date('d M Y', strtotime($row['start_date'])) : '—' ?>
-                                </td>
-                                <td>
-                                    <?= $row['end_date'] ? date('d M Y', strtotime($row['end_date'])) : '—' ?>
-                                </td>
+                                <td><?= $row['project_id'] ?></td>
+                                <td><strong><?= htmlspecialchars($row['project_name']) ?></strong></td>
+                                <td><?= htmlspecialchars($row['description'] ?: '—') ?></td>
+                                <td><?= $row['start_date'] ? date('d M Y', strtotime($row['start_date'])) : '—' ?></td>
+                                <td><?= $row['end_date'] ? date('d M Y', strtotime($row['end_date'])) : '—' ?></td>
                                 <td>
                                     <form method="POST" action="delete_project.php"
                                         onsubmit="return confirm('Delete this project?')" style="display:inline">
@@ -154,7 +151,8 @@ include("includes/header.php");
                                     </form>
                                 </td>
                             </tr>
-                        <?php endwhile; endif; ?>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>

@@ -14,8 +14,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id']) && isset($_POST
     $id = (int) $_POST['id'];
 
     // Prepared statement to prevent SQL injection
-    pg_prepare($conn, "del_task", "DELETE FROM tasks WHERE task_id = $1");
-    pg_execute($conn, "del_task", array($id));
+    pg_prepare($pdo, "del_task", "DELETE FROM tasks WHERE task_id = $1");
+    pg_execute($pdo, "del_task", array($id));
 }
 
 header("Location: tasks.php");

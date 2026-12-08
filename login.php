@@ -13,8 +13,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
     $email = trim($_POST['email']);
     $password = $_POST['password'];
 
-    $result = pg_prepare($conn, "login", "SELECT user_id, full_name, password FROM users WHERE email = $1");
-    $result = pg_execute($conn, "login", array($email));
+    $result = pg_prepare($pdo, "login", "SELECT user_id, full_name, password FROM users WHERE email = $1");
+    $result = pg_execute($pdo, "login", array($email));
 
     if (pg_num_rows($result) > 0) {
         $user = pg_fetch_assoc($result);

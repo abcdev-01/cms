@@ -12,39 +12,55 @@ $_SESSION['csrf_token'] = $csrf_token;
 
 // Update progress
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_progress'])) {
-    if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token']))
+    if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
         die("CSRF validation failed.");
+    }
     $task_id = $_POST['task_id'];
     $status = $_POST['status'];
     $notes = trim($_POST['notes'] ?? '');
 
-    // Update task status
-    $res1 = pg_prepare($conn, "upd_task", "UPDATE tasks SET status = $1 WHERE task_id = $2");
-    $res1 = pg_execute($conn, "upd_task", array($status, $task_id));
-    // Insert progress record
-    $res2 = pg_prepare($conn, "ins_prog", "INSERT INTO task_progress (task_id, status, notes) VALUES ($1, $2, $3)");
-    $res2 = pg_execute($conn, "ins_prog", array($task_id, $status, $notes));
-    if ($res1 && $res2)
-        $success = "Progress updated successfully.";
-    else
-        $error = "Failed to update progress.";
+    try {
+        // Update task status
+        $stmt1 = $pdo->prepare("UPDATE tasks SET status = ? WHERE task_id = ?");
+        $res1 = $stmt1->execute([$status, $task_id]);
+        
+        // Insert progress record
+        $stmt2 = $pdo->prepare("INSERT INTO task_progress (task_id, status, notes) VALUES (?, ?, ?)");
+        $res2 = $stmt2->execute([$task_id, $status, $notes]);
+        
+        if ($res1 && $res2) {
+            $success = "Progress updated successfully.";
+        } else {
+            $error = "Failed to update progress.";
+        }
+    } catch (PDOException $e) {
+        $error = "Database error: " . $e->getMessage();
+    }
 }
 
-// Fetch tasks for dropdown
-$tasks = pg_query($conn, "SELECT t.task_id, t.task_title, p.project_name 
-                          FROM tasks t LEFT JOIN projects p ON t.project_id = p.project_id
-                          ORDER BY t.task_id DESC");
+try {
+    // Fetch tasks for dropdown
+    $tasks = $pdo->query("
+        SELECT t.task_id, t.task_title, p.project_name 
+        FROM tasks t 
+        LEFT JOIN projects p ON t.project_id = p.project_id
+        ORDER BY t.task_id DESC
+    ")->fetchAll();
 
-// Fetch progress history
-$progress = pg_query(
-    $conn,
-    "SELECT tp.*, t.task_title, u.full_name AS assigned_to 
-     FROM task_progress tp
-     JOIN tasks t ON tp.task_id = t.task_id
-     LEFT JOIN users u ON t.assigned_to = u.user_id
-     ORDER BY tp.progress_id DESC"
-);
-$total = pg_num_rows($progress);
+    // Fetch progress history
+    $progress = $pdo->query("
+        SELECT tp.*, t.task_title, u.full_name AS assigned_to 
+        FROM task_progress tp
+        JOIN tasks t ON tp.task_id = t.task_id
+        LEFT JOIN users u ON t.assigned_to = u.user_id
+        ORDER BY tp.progress_id DESC
+    ")->fetchAll();
+    
+    $total = count($progress);
+
+} catch (PDOException $e) {
+    die("Error loading task data: " . $e->getMessage());
+}
 
 $page_title = "Task Progress";
 $active_page = "task_progress";
@@ -77,11 +93,11 @@ include("includes/header.php");
                     <label class="form-label">Task</label>
                     <select name="task_id" class="form-select" required>
                         <option value="">Select Task</option>
-                        <?php while ($t = pg_fetch_assoc($tasks)): ?>
+                        <?php foreach ($tasks as $t): ?>
                             <option value="<?= $t['task_id'] ?>">
                                 <?= htmlspecialchars($t['task_title']) . ' (' . htmlspecialchars($t['project_name'] ?? 'No project') . ')' ?>
                             </option>
-                        <?php endwhile; ?>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="col-md-3">
@@ -126,26 +142,17 @@ include("includes/header.php");
                     <tr>
                         <td colspan="5" class="table-empty">No progress records</td>
                     </tr>
-                <?php else:
-                    while ($row = pg_fetch_assoc($progress)): ?>
+                <?php else: ?>
+                    <?php foreach ($progress as $row): ?>
                         <tr>
-                            <td>
-                                <?= $row['progress_id'] ?>
-                            </td>
-                            <td><strong>
-                                    <?= htmlspecialchars($row['task_title']) ?>
-                                </strong></td>
-                            <td><span class="badge-status <?= strtolower($row['status']) ?>">
-                                    <?= htmlspecialchars($row['status']) ?>
-                                </span></td>
-                            <td>
-                                <?= htmlspecialchars($row['notes'] ?? '—') ?>
-                            </td>
-                            <td>
-                                <?= date('d M Y, h:i A', strtotime($row['updated_at'])) ?>
-                            </td>
+                            <td><?= $row['progress_id'] ?></td>
+                            <td><strong><?= htmlspecialchars($row['task_title']) ?></strong></td>
+                            <td><span class="badge-status <?= strtolower($row['status']) ?>"><?= htmlspecialchars($row['status']) ?></span></td>
+                            <td><?= htmlspecialchars($row['notes'] ?? '—') ?></td>
+                            <td><?= date('d M Y, h:i A', strtotime($row['updated_at'])) ?></td>
                         </tr>
-                    <?php endwhile; endif; ?>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </tbody>
         </table>
     </div>

@@ -23,33 +23,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
     $due_date = !empty($_POST['due_date']) ? $_POST['due_date'] : null;
     $created_by = $_SESSION['user_id'];
 
-    $result = pg_prepare($conn, "add_task", 
-        "INSERT INTO tasks (task_title, description, project_id, category_id, assigned_to, priority, status, due_date, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)");
-    $result = pg_execute($conn, "add_task", array($title, $desc, $project_id, $category_id, $assigned_to, $priority, $status, $due_date, $created_by));
-    if ($result) {
-        $success = "Task <strong>" . htmlspecialchars($title) . "</strong> added.";
-        // Insert initial progress record
-        pg_query($conn, "INSERT INTO task_progress (task_id, status, notes) VALUES (currval('tasks_task_id_seq'), '$status', 'Task created')");
-    } else {
-        $error = "Failed to add task.";
+    try {
+        // 1. Insert the task
+        $stmt = $pdo->prepare("
+            INSERT INTO tasks (task_title, description, project_id, category_id, assigned_to, priority, status, due_date, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $result = $stmt->execute([$title, $desc, $project_id, $category_id, $assigned_to, $priority, $status, $due_date, $created_by]);
+        
+        if ($result) {
+            $success = "Task <strong>" . htmlspecialchars($title) . "</strong> added.";
+            
+            // 2. Insert initial progress record
+            // Fixed SQL injection risk here by using a prepared statement
+            $progress_stmt = $pdo->prepare("INSERT INTO task_progress (task_id, status, notes) VALUES (currval('tasks_task_id_seq'), ?, 'Task created')");
+            $progress_stmt->execute([$status]);
+        } else {
+            $error = "Failed to add task.";
+        }
+    } catch (PDOException $e) {
+        $error = "Database error: " . $e->getMessage();
     }
 }
 
-// Fetch dropdown data
-$projects = pg_query($conn, "SELECT project_id, project_name FROM projects ORDER BY project_name");
-$categories = pg_query($conn, "SELECT category_id, category_name FROM categories ORDER BY category_name");
-$users = pg_query($conn, "SELECT user_id, full_name FROM users ORDER BY full_name");
+try {
+    // Fetch dropdown data
+    $projects = $pdo->query("SELECT project_id, project_name FROM projects ORDER BY project_name")->fetchAll();
+    $categories = $pdo->query("SELECT category_id, category_name FROM categories ORDER BY category_name")->fetchAll();
+    $users = $pdo->query("SELECT user_id, full_name FROM users ORDER BY full_name")->fetchAll();
 
-// Fetch tasks
-$tasks = pg_query($conn, 
-    "SELECT t.*, p.project_name, c.category_name, u.full_name AS assigned_name
-     FROM tasks t
-     LEFT JOIN projects p ON t.project_id = p.project_id
-     LEFT JOIN categories c ON t.category_id = c.category_id
-     LEFT JOIN users u ON t.assigned_to = u.user_id
-     ORDER BY t.task_id DESC");
-$total = pg_num_rows($tasks);
+    // Fetch tasks
+    $stmt = $pdo->query("
+        SELECT t.*, p.project_name, c.category_name, u.full_name AS assigned_name
+        FROM tasks t
+        LEFT JOIN projects p ON t.project_id = p.project_id
+        LEFT JOIN categories c ON t.category_id = c.category_id
+        LEFT JOIN users u ON t.assigned_to = u.user_id
+        ORDER BY t.task_id DESC
+    ");
+    $tasks = $stmt->fetchAll();
+    $total = count($tasks);
+
+} catch (PDOException $e) {
+    die("Error loading tasks data: " . $e->getMessage());
+}
 
 $page_title = "Tasks";
 $active_page = "tasks";
@@ -82,27 +99,27 @@ include("includes/header.php");
                     <label class="form-label">Project</label>
                     <select name="project_id" class="form-select">
                         <option value="">None</option>
-                        <?php while ($p = pg_fetch_assoc($projects)): ?>
+                        <?php foreach ($projects as $p): ?>
                             <option value="<?= $p['project_id'] ?>"><?= htmlspecialchars($p['project_name']) ?></option>
-                        <?php endwhile; ?>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Category</label>
                     <select name="category_id" class="form-select">
                         <option value="">None</option>
-                        <?php while ($c = pg_fetch_assoc($categories)): ?>
+                        <?php foreach ($categories as $c): ?>
                             <option value="<?= $c['category_id'] ?>"><?= htmlspecialchars($c['category_name']) ?></option>
-                        <?php endwhile; ?>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Assign To</label>
                     <select name="assigned_to" class="form-select">
                         <option value="">Unassigned</option>
-                        <?php while ($u = pg_fetch_assoc($users)): ?>
+                        <?php foreach ($users as $u): ?>
                             <option value="<?= $u['user_id'] ?>"><?= htmlspecialchars($u['full_name']) ?></option>
-                        <?php endwhile; ?>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="col-md-3">
@@ -156,7 +173,8 @@ include("includes/header.php");
                 <tbody>
                     <?php if ($total === 0): ?>
                         <tr><td colspan="9" class="table-empty"><i class="bi bi-clipboard-x"></i> No tasks yet</td></tr>
-                    <?php else: while ($row = pg_fetch_assoc($tasks)): ?>
+                    <?php else: ?>
+                        <?php foreach ($tasks as $row): ?>
                         <tr>
                             <td><?= $row['task_id'] ?></td>
                             <td><strong><?= htmlspecialchars($row['task_title']) ?></strong></td>
@@ -174,7 +192,8 @@ include("includes/header.php");
                                 </form>
                             </td>
                         </tr>
-                    <?php endwhile; endif; ?>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>
