@@ -1,7 +1,4 @@
 <?php
-// includes/functions.php
-
-// Start session if not started
 function start_session(): void
 {
     if (session_status() === PHP_SESSION_NONE) {
@@ -9,7 +6,6 @@ function start_session(): void
     }
 }
 
-// Check if user is logged in, otherwise redirect
 function require_login(): void
 {
     start_session();
@@ -20,7 +16,15 @@ function require_login(): void
     }
 }
 
-// Generate CSRF Token
+function require_role(array $allowed_roles): void
+{
+    require_login();
+    if (!in_array($_SESSION['role'] ?? 'Worker', $allowed_roles)) {
+        header("Location: dashboard.php");
+        exit();
+    }
+}
+
 function generate_csrf(): string
 {
     start_session();
@@ -30,7 +34,6 @@ function generate_csrf(): string
     return $_SESSION['csrf_token'];
 }
 
-// Verify CSRF Token (call this on POST requests)
 function verify_csrf(string $token): void
 {
     start_session();
@@ -39,7 +42,6 @@ function verify_csrf(string $token): void
     }
 }
 
-// Flash Messages (Professional alerts)
 function set_flash(string $type, string $message): void
 {
     start_session();

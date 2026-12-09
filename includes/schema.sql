@@ -1,4 +1,4 @@
--- Active: 1795687376050@@127.0.0.1@5432@cms_db
+-- Active: 1796749479226@@127.0.0.1@5432@cms_db
 -- Create database (if needed)
 -- CREATE DATABASE taskflow_db;
 
@@ -69,3 +69,17 @@ VALUES ('Bug', '#dc3545'),
     ('Feature', '#0d6efd'),
     ('Improvement', '#198754'),
     ('Task', '#6c757d');
+-- 1. Add role to users
+ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'Worker';
+-- 2. Make your main account the IT Admin
+UPDATE users SET role = 'IT' WHERE email = 'admin@example.com';
+-- 3. Create the reports table
+CREATE TABLE reports (
+    report_id SERIAL PRIMARY KEY,
+    user_id INT REFERENCES users (user_id) ON DELETE SET NULL,
+    target_role VARCHAR(20) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    status VARCHAR(20) DEFAULT 'Open',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

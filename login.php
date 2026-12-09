@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
     $password = $_POST['password'];
 
     try {
-        $stmt = $pdo->prepare("SELECT user_id, full_name, password FROM users WHERE email = ?");
+        $stmt = $pdo->prepare("SELECT user_id, full_name, password, role FROM users WHERE email = ?");
         $stmt->execute([$email]);
         $user = $stmt->fetch();
 
@@ -23,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
             session_regenerate_id(true);
             $_SESSION['user_id'] = $user['user_id'];
             $_SESSION['full_name'] = $user['full_name'];
+            $_SESSION['role'] = $user['role'];
 
             // --- NEW REDIRECT LOGIC ---
             if (isset($_SESSION['redirect_after_login'])) {
