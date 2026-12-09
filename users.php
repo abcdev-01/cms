@@ -36,7 +36,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_user'])) {
 }
 
 // Fetch all users
-$users = $pdo->query("SELECT user_id, full_name, email, role, created_at FROM users ORDER BY user_id DESC")->fetchAll();
+// Fetch users based on role (IT sees everyone, Manager sees only Workers)
+if ($current_role === 'IT') {
+    $users = $pdo->query("SELECT user_id, full_name, email, role, created_at FROM users ORDER BY user_id DESC")->fetchAll();
+} else {
+    $users = $pdo->query("SELECT user_id, full_name, email, role, created_at FROM users WHERE role = 'Worker' ORDER BY user_id DESC")->fetchAll();
+}
 
 $page_title = "Manage Users";
 $active_page = "users";

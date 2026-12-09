@@ -5,9 +5,19 @@ $user_role = $_SESSION['role'] ?? 'Worker';
 
 if (isset($pdo)) {
   try {
-    $notif_count = $pdo->query("SELECT COUNT(*) FROM tasks WHERE status = 'Pending' OR status = 'In Progress'")->fetchColumn();
-    $notif_stmt = $pdo->query("SELECT task_id, task_title FROM tasks WHERE status = 'Pending' OR status = 'In Progress' ORDER BY created_at DESC LIMIT 5");
-    $notifications = $notif_stmt->fetchAll();
+    if ($user_role === 'Worker') {
+      $stmt = $pdo->prepare("SELECT COUNT(*) FROM tasks WHERE assigned_to = ? AND (status = 'Pending' OR status = 'In Progress')");
+      $stmt->execute([$_SESSION['user_id']]);
+      $notif_count = $stmt->fetchColumn();
+
+      $stmt = $pdo->prepare("SELECT task_id, task_title FROM tasks WHERE assigned_to = ? AND (status = 'Pending' OR status = 'In Progress') ORDER BY created_at DESC LIMIT 5");
+      $stmt->execute([$_SESSION['user_id']]);
+      $notifications = $stmt->fetchAll();
+    } else {
+      $notif_count = $pdo->query("SELECT COUNT(*) FROM tasks WHERE status = 'Pending' OR status = 'In Progress'")->fetchColumn();
+      $notif_stmt = $pdo->query("SELECT task_id, task_title FROM tasks WHERE status = 'Pending' OR status = 'In Progress' ORDER BY created_at DESC LIMIT 5");
+      $notifications = $notif_stmt->fetchAll();
+    }
   } catch (PDOException $e) {
   }
 }
@@ -26,51 +36,93 @@ if (isset($pdo)) {
 
 <body>
   <div class="app-wrapper">
-    <aside class="sidebar" id="sidebar">
-      <div class="sidebar-brand"><i class="bi bi-hexagon-fill"></i> TaskFlow</div>
-      <nav class="sidebar-nav">
-        <a href="dashboard.php" class="nav-item <?= ($active_page ?? '') === 'dashboard' ? 'active' : '' ?>"><i class="bi bi-grid-1x2-fill"></i> Dashboard</a>
-        <a href="projects.php" class="nav-item <?= ($active_page ?? '') === 'projects' ? 'active' : '' ?>"><i class="bi bi-folder2"></i> Projects</a>
-        <a href="tasks.php" class="nav-item <?= ($active_page ?? '') === 'tasks' ? 'active' : '' ?>"><i class="bi bi-check2-square"></i> Tasks</a>
 
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <i class="bi bi-hexagon-fill"></i> TaskFlow
+      </div>
+
+      <nav class="sidebar-nav">
+        <!-- EVERYONE SEES THESE -->
+        <a href="dashboard.php" class="nav-item <?= ($active_page ?? '') === 'dashboard' ? 'active' : '' ?>">
+          <i class="bi bi-grid-1x2-fill"></i> Dashboard
+        </a>
+        <a href="projects.php" class="nav-item <?= ($active_page ?? '') === 'projects' ? 'active' : '' ?>">
+          <i class="bi bi-folder2"></i> Projects
+        </a>
+        <a href="tasks.php" class="nav-item <?= ($active_page ?? '') === 'tasks' ? 'active' : '' ?>">
+          <i class="bi bi-check2-square"></i> Tasks
+        </a>
+        <a href="categories.php" class="nav-item <?= ($active_page ?? '') === 'categories' ? 'active' : '' ?>">
+          <i class="bi bi-tags"></i> Categories
+        </a>
+        <a href="task_progress.php" class="nav-item <?= ($active_page ?? '') === 'task_progress' ? 'active' : '' ?>">
+          <i class="bi bi-bar-chart"></i> Progress
+        </a>
+
+        <!-- ONLY MANAGERS AND IT SEE THIS -->
         <?php if ($user_role === 'Manager' || $user_role === 'IT'): ?>
-          <a href="users.php" class="nav-item <?= ($active_page ?? '') === 'users' ? 'active' : '' ?>"><i class="bi bi-people"></i> Manage Users</a>
-          <a href="reports.php" class="nav-item <?= ($active_page ?? '') === 'reports' ? 'active' : '' ?>"><i class="bi bi-exclamation-triangle"></i> Reports & Bugs</a>
+          <div style="font-size: 0.7rem; font-weight: 700; color: var(--text-light); text-transform: uppercase; margin: 16px 0 8px 12px; letter-spacing: 1px;">Admin Panel</div>
+          <a href="users.php" class="nav-item <?= ($active_page ?? '') === 'users' ? 'active' : '' ?>">
+            <i class="bi bi-people"></i> Manage Users
+          </a>
+          <a href="reports.php" class="nav-item <?= ($active_page ?? '') === 'reports' ? 'active' : '' ?>">
+            <i class="bi bi-exclamation-triangle"></i> Reports & Bugs
+          </a>
         <?php endif; ?>
 
+        <!-- ONLY WORKERS SEE THIS -->
         <?php if ($user_role === 'Worker'): ?>
-          <a href="submit_report.php" class="nav-item <?= ($active_page ?? '') === 'submit_report' ? 'active' : '' ?>"><i class="bi bi-bug"></i> Submit Bug/Report</a>
+          <div style="font-size: 0.7rem; font-weight: 700; color: var(--text-light); text-transform: uppercase; margin: 16px 0 8px 12px; letter-spacing: 1px;">Support</div>
+          <a href="submit_report.php" class="nav-item <?= ($active_page ?? '') === 'submit_report' ? 'active' : '' ?>">
+            <i class="bi bi-bug"></i> Submit Bug/Report
+          </a>
         <?php endif; ?>
       </nav>
+
       <div class="sidebar-footer">
-        <div style="padding: 10px; font-size: 0.8rem; color: var(--text-muted); border-bottom: 1px solid var(--border); margin-bottom: 10px;">Role: <strong><?= htmlspecialchars($user_role) ?></strong></div>
-        <a href="logout.php" class="nav-item"><i class="bi bi-box-arrow-right"></i> Logout</a>
+        <div style="padding: 10px; font-size: 0.8rem; color: var(--text-muted); border-bottom: 1px solid var(--border); margin-bottom: 10px;">
+          Role: <strong><?= htmlspecialchars($user_role) ?></strong>
+        </div>
+        <a href="logout.php" class="nav-item">
+          <i class="bi bi-box-arrow-right"></i> Logout
+        </a>
       </div>
     </aside>
+
     <div class="main-wrapper" id="mainWrapper">
       <header class="top-navbar">
         <div class="nav-left">
-          <button class="menu-btn" id="menuToggle"><i class="bi bi-list"></i></button>
-          <div class="nav-title"><i class="bi bi-grid-1x2"></i> <?= $page_title ?? 'Dashboard' ?></div>
+          <button class="menu-btn" id="menuToggle">
+            <i class="bi bi-list"></i>
+          </button>
+          <div class="nav-title">
+            <i class="bi bi-grid-1x2"></i> <?= $page_title ?? 'Dashboard' ?>
+          </div>
         </div>
+
         <div class="search-box">
           <i class="bi bi-search"></i>
           <input type="text" id="tableSearch" placeholder="Search records...">
         </div>
+
         <div class="nav-right">
           <div class="dropdown">
             <button class="nav-icon-btn" data-bs-toggle="dropdown" aria-expanded="false">
               <i class="bi bi-bell"></i>
-              <?php if ($notif_count > 0): ?><span class="notification-badge"><?= $notif_count ?></span><?php endif; ?>
+              <?php if ($notif_count > 0): ?>
+                <span class="notification-badge"><?= $notif_count ?></span>
+              <?php endif; ?>
             </button>
             <ul class="dropdown-menu dropdown-menu-end notification-dropdown">
               <li class="dropdown-header">Pending Tasks (<?= $notif_count ?>)</li>
               <?php if (count($notifications) === 0): ?>
                 <li><a class="dropdown-item text-muted text-center py-3" href="#">No pending tasks. 🎉</a></li>
-                <?php else: foreach ($notifications as $notif): ?>
+              <?php else: ?>
+                <?php foreach ($notifications as $notif): ?>
                   <li><a class="dropdown-item" href="tasks.php"><i class="bi bi-circle-fill text-warning me-2" style="font-size: 0.5rem;"></i> <?= htmlspecialchars($notif['task_title']) ?></a></li>
-              <?php endforeach;
-              endif; ?>
+                <?php endforeach; ?>
+              <?php endif; ?>
             </ul>
           </div>
           <div class="user-pill">
