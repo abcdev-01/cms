@@ -1,0 +1,6 @@
+{
+  "intelephense.stubs": ["pgsql", "pdo_pgsql", "apache", "Phar", "Core"],
+  "editor.formatOnSave": true,
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true
+}

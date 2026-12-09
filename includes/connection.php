@@ -1,27 +1,16 @@
 <?php
 // includes/connection.php
-// PDO connection to PostgreSQL.
-// Every other file in the project does:
-//   require_once __DIR__ . '/includes/connection.php';
-// and then uses $pdo.
-
-$db_host = 'localhost';
-$db_port = '5432';
-$db_name = 'cms_db';      // <-- change me
-$db_user = 'postgres';                // <-- change me
-$db_pass = 'sembe';           // <-- change me
+require_once __DIR__ . '/config.php';
 
 try {
-    $pdo = new PDO(
-        "pgsql:host=$db_host;port=$db_port;dbname=$db_name",
-        $db_user,
-        $db_pass,
-        [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-        ]
-    );
+    $dsn = "pgsql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME;
+    $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
 } catch (PDOException $e) {
-    die('Database connection failed: ' . $e->getMessage());
+    // Log the real error for the developer, show a generic message to the user
+    error_log("Database Connection Error: " . $e->getMessage());
+    die("We are currently experiencing technical difficulties. Please try again later.");
 }
