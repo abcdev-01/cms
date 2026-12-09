@@ -11,39 +11,38 @@
 </head>
 
 <body>
-  <!-- The Invisible Hover Trigger for the Sidebar -->
-  <div class="sidebar-trigger" id="sidebarTrigger"></div>
-
   <div class="app-wrapper">
 
-    <!-- Sidebar (Notice the id="mainSidebar") -->
-    <aside class="sidebar" id="mainSidebar">
-      <div class="sidebar-brand">
-        <i class="bi bi-hexagon-fill"></i> TaskFlow
-      </div>
-      <nav class="sidebar-nav">
-        <a href="dashboard.php" class="nav-item <?= ($active_page ?? '') === 'dashboard' ? 'active' : '' ?>">
-          <i class="bi bi-grid-1x2-fill"></i> Dashboard
-        </a>
-        <a href="projects.php" class="nav-item <?= ($active_page ?? '') === 'projects' ? 'active' : '' ?>">
-          <i class="bi bi-folder2"></i> Projects
-        </a>
-        <a href="tasks.php" class="nav-item <?= ($active_page ?? '') === 'tasks' ? 'active' : '' ?>">
-          <i class="bi bi-check2-square"></i> Tasks
-        </a>
-        <a href="categories.php" class="nav-item <?= ($active_page ?? '') === 'categories' ? 'active' : '' ?>">
-          <i class="bi bi-tags"></i> Categories
-        </a>
-        <a href="task_progress.php" class="nav-item <?= ($active_page ?? '') === 'task_progress' ? 'active' : '' ?>">
-          <i class="bi bi-bar-chart"></i> Progress
-        </a>
-      </nav>
-      <div class="sidebar-footer">
-        <a href="logout.php" class="nav-item">
-          <i class="bi bi-box-arrow-right"></i> Logout
-        </a>
-      </div>
-    </aside>
+    <!-- PURE CSS AUTO-HIDE SIDEBAR -->
+    <div class="sidebar-wrapper">
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <i class="bi bi-hexagon-fill"></i> TaskFlow
+        </div>
+        <nav class="sidebar-nav">
+          <a href="dashboard.php" class="nav-item <?= ($active_page ?? '') === 'dashboard' ? 'active' : '' ?>">
+            <i class="bi bi-grid-1x2-fill"></i> Dashboard
+          </a>
+          <a href="projects.php" class="nav-item <?= ($active_page ?? '') === 'projects' ? 'active' : '' ?>">
+            <i class="bi bi-folder2"></i> Projects
+          </a>
+          <a href="tasks.php" class="nav-item <?= ($active_page ?? '') === 'tasks' ? 'active' : '' ?>">
+            <i class="bi bi-check2-square"></i> Tasks
+          </a>
+          <a href="categories.php" class="nav-item <?= ($active_page ?? '') === 'categories' ? 'active' : '' ?>">
+            <i class="bi bi-tags"></i> Categories
+          </a>
+          <a href="task_progress.php" class="nav-item <?= ($active_page ?? '') === 'task_progress' ? 'active' : '' ?>">
+            <i class="bi bi-bar-chart"></i> Progress
+          </a>
+        </nav>
+        <div class="sidebar-footer">
+          <a href="logout.php" class="nav-item">
+            <i class="bi bi-box-arrow-right"></i> Logout
+          </a>
+        </div>
+      </aside>
+    </div>
 
     <!-- Main Wrapper -->
     <div class="main-wrapper">

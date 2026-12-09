@@ -1,42 +1,28 @@
 /* ==========================================================================
-   TaskFlow — Modern Warm Minimalist UI (Auto-Hide Sidebar)
+   TaskFlow — Modern Warm Minimalist UI (Pure CSS Auto-Hide Sidebar)
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-  /* Colors */
   --bg-body: #f8f7f5;
   --bg-surface: #ffffff;
   --bg-hover: #f1f0ec;
-  
   --text-primary: #1a1a1a;
   --text-secondary: #737373;
   --text-light: #a3a3a3;
-  
-  /* Accents */
   --accent-gold: #c2a578;
   --accent-gold-light: #f4efe8;
   --accent-green: #10b981;
-  --accent-blue: #3b82f6;
-  --accent-purple: #8b5cf6;
-  
   --border-color: #e8e6e1;
-  
-  /* Typography & Shadows */
   --font-family: 'Inter', sans-serif;
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.03);
   --shadow-md: 0 4px 12px rgba(0,0,0,0.04);
   --shadow-sidebar: 8px 0 24px rgba(0,0,0,0.06);
-  
-  /* Layout */
   --sidebar-width: 260px;
   --navbar-height: 72px;
 }
 
-/* ==========================================================================
-   Base
-   ========================================================================== */
 * { box-sizing: border-box; }
 body {
   font-family: var(--font-family);
@@ -48,57 +34,63 @@ body {
   overflow-x: hidden;
 }
 
-/* ==========================================================================
-   Layout & Auto-Hiding Sidebar
-   ========================================================================== */
 .app-wrapper { display: flex; min-height: 100vh; }
 
-/* The Invisible Hover Trigger on the left edge */
-.sidebar-trigger {
+/* ==========================================================================
+   Pure CSS Auto-Hide Sidebar
+   ========================================================================== */
+
+/* The invisible wrapper that triggers the hover */
+.sidebar-wrapper {
   position: fixed;
   top: 0;
   left: 0;
-  width: 24px; /* Width of the hover zone */
   height: 100vh;
-  z-index: 40;
-  background: transparent;
+  width: 15px; /* The invisible hover zone on the left edge */
+  z-index: 50;
+  transition: width 0.1s; /* Fast transition to catch the mouse */
 }
 
-/* Subtle gold indicator line */
-.sidebar-trigger::after {
+/* When mouse enters the 15px zone, expand the wrapper to the full sidebar width */
+.sidebar-wrapper:hover {
+  width: var(--sidebar-width);
+}
+
+/* The gold indicator line */
+.sidebar-wrapper::after {
   content: '';
   position: absolute;
   top: 50%;
   left: 0;
   transform: translateY(-50%);
   width: 4px;
-  height: 50px;
+  height: 40px;
   background-color: var(--accent-gold);
   border-radius: 0 4px 4px 0;
   opacity: 0.4;
   transition: opacity 0.3s ease;
 }
-.sidebar-trigger:hover::after { opacity: 1; }
+.sidebar-wrapper:hover::after {
+  opacity: 0; /* Hide the line when sidebar opens */
+}
 
-/* Sidebar (Hidden by default) */
+/* The actual Sidebar */
 .sidebar {
   width: var(--sidebar-width);
   background-color: var(--bg-surface);
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
-  position: fixed;
   height: 100vh;
   padding: 24px 20px;
-  z-index: 50;
-  
+  /* Hide it off-screen by default */
   transform: translateX(-100%);
-  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: var(--shadow-sidebar);
 }
 
-/* Show sidebar when JS adds .open class */
-.sidebar.open {
+/* When hovering the wrapper, slide it into view */
+.sidebar-wrapper:hover .sidebar {
   transform: translateX(0);
 }
 
@@ -134,26 +126,17 @@ body {
 
 .sidebar-footer { margin-top: auto; }
 
-/* Main Wrapper (Full width now) */
+/* ==========================================================================
+   Main Layout & Top Navbar
+   ========================================================================== */
 .main-wrapper {
-  margin-left: 0;
+  margin-left: 0; /* Full width */
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  transition: margin-left 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Optional: Uncomment if you want the page content to shift right when menu opens */
-/*
-body.sidebar-open .main-wrapper {
-  margin-left: var(--sidebar-width);
-}
-*/
-
-/* ==========================================================================
-   Top Navbar
-   ========================================================================== */
 .top-navbar {
   height: var(--navbar-height);
   background-color: var(--bg-body);
@@ -185,7 +168,6 @@ body.sidebar-open .main-wrapper {
   background-color: var(--bg-surface);
   font-size: 0.9rem;
   outline: none;
-  transition: border-color 0.2s;
 }
 .navbar-search input:focus { border-color: var(--accent-gold); }
 .navbar-search i {
@@ -198,7 +180,6 @@ body.sidebar-open .main-wrapper {
 
 .navbar-actions { display: flex; align-items: center; gap: 24px; }
 .navbar-icon { color: var(--text-secondary); font-size: 1.2rem; cursor: pointer; }
-
 .navbar-user {
   display: flex;
   align-items: center;
@@ -216,15 +197,8 @@ body.sidebar-open .main-wrapper {
 /* ==========================================================================
    Page Content & Components
    ========================================================================== */
-.page-content {
-  padding: 0 40px 40px 40px;
-  max-width: 1400px;
-}
+.page-content { padding: 0 40px 40px 40px; max-width: 1400px; }
 
-.page-header { margin-bottom: 24px; }
-.page-header h4 { font-size: 1.5rem; font-weight: 600; margin: 0; }
-
-/* Quick Actions */
 .quick-actions-panel {
   background: var(--bg-surface);
   border-radius: 12px;
@@ -254,7 +228,6 @@ body.sidebar-open .main-wrapper {
 .btn-pill:hover { background: var(--bg-hover); border-color: #d1d1d1; }
 .btn-pill i { color: var(--accent-gold); }
 
-/* Stats Grid */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -291,17 +264,9 @@ body.sidebar-open .main-wrapper {
 .stat-trend { font-size: 0.85rem; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
 .stat-trend.positive { color: var(--accent-green); }
 
-/* Dashboard Bottom Grid */
-.dashboard-bottom-grid {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 24px;
-}
-@media (max-width: 1024px) {
-  .dashboard-bottom-grid { grid-template-columns: 1fr; }
-}
+.dashboard-bottom-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+@media (max-width: 1024px) { .dashboard-bottom-grid { grid-template-columns: 1fr; } }
 
-/* Cards & Panels */
 .card-panel {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
@@ -321,7 +286,6 @@ body.sidebar-open .main-wrapper {
 .card-panel-body { padding: 24px; }
 .card-panel-body.p-0 { padding: 0; }
 
-/* Tables */
 .table { width: 100%; border-collapse: collapse; margin: 0; }
 .table th {
   padding: 16px 24px;
@@ -341,21 +305,12 @@ body.sidebar-open .main-wrapper {
 }
 .table tbody tr:hover { background-color: var(--bg-body); }
 
-/* Status Badges */
-.badge-status {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 12px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-radius: 6px;
-}
+.badge-status { display: inline-flex; align-items: center; padding: 6px 12px; font-size: 0.75rem; font-weight: 600; border-radius: 6px; }
 .badge-status.pending { background-color: #fef3c7; color: #b45309; }
 .badge-status.in-progress { background-color: #dbeafe; color: #1d4ed8; }
 .badge-status.completed { background-color: #d1fae5; color: #047857; }
 .badge-status.blocked { background-color: #fee2e2; color: #b91c1c; }
 
-/* Buttons & Forms */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px; border-radius: 8px; font-weight: 500; font-size: 0.9rem; border: 1px solid transparent; cursor: pointer; transition: all 0.2s ease; }
 .btn-primary { background-color: var(--text-primary); color: white; }
 .btn-primary:hover { background-color: #333; }
@@ -367,12 +322,10 @@ body.sidebar-open .main-wrapper {
 .form-control, .form-select { width: 100%; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: 8px; font-family: inherit; font-size: 0.9rem; color: var(--text-primary); background-color: var(--bg-surface); transition: border-color 0.2s ease; }
 .form-control:focus, .form-select:focus { outline: none; border-color: var(--accent-gold); }
 
-/* Alerts */
 .alert { padding: 16px 20px; border-radius: 8px; margin-bottom: 24px; font-size: 0.9rem; font-weight: 500; }
 .alert-success { background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
 .alert-danger { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
 
-/* Footer */
 .app-footer {
   padding: 24px 40px;
   border-top: 1px solid var(--border-color);
