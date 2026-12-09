@@ -5,7 +5,6 @@ require_login();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_project'])) {
     verify_csrf($_POST['csrf_token']);
-
     $name = trim($_POST['project_name']);
     $desc = trim($_POST['description']);
     $start = !empty($_POST['start_date']) ? $_POST['start_date'] : null;
@@ -15,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_project'])) {
     try {
         $stmt = $pdo->prepare("INSERT INTO projects (project_name, description, start_date, end_date, created_by) VALUES (?, ?, ?, ?, ?)");
         $stmt->execute([$name, $desc, $start, $end, $created_by]);
-        set_flash('success', "Project <strong>" . htmlspecialchars($name) . "</strong> added.");
+        set_flash('success', "Project added.");
     } catch (PDOException $e) {
         error_log("Project Add Error: " . $e->getMessage());
         set_flash('danger', "Failed to add project.");
@@ -28,42 +27,21 @@ $projects = $pdo->query("SELECT * FROM projects ORDER BY project_id DESC")->fetc
 $total = count($projects);
 
 $page_title = "Projects";
-$page_subtitle = "Manage all projects";
 $active_page = "projects";
 include("includes/header.php");
 ?>
 
-<div class="page-header">
-    <div>
-        <h4><i class="bi bi-folder text-primary me-2"></i>Projects</h4>
-        <p><?= $total ?> project<?= $total !== 1 ? 's' : '' ?> in the system</p>
-    </div>
-</div>
 <?php display_flash(); ?>
 
-<div class="card-panel">
-    <div class="card-panel-header">
-        <h5><i class="bi bi-plus-circle-fill"></i> Add New Project</h5>
+<div class="card">
+    <div class="card-header">
+        <h5>All Projects (<?= $total ?>)</h5>
+        <!-- THE NEW ADD BUTTON -->
+        <button class="btn-add-icon" data-bs-toggle="offcanvas" data-bs-target="#addProjectCanvas" title="Add Project">
+            <i class="bi bi-plus-lg"></i>
+        </button>
     </div>
-    <div class="card-panel-body">
-        <form method="POST">
-            <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
-            <div class="row g-3">
-                <div class="col-md-6"><label class="form-label">Project Name</label><input type="text" name="project_name" class="form-control" required></div>
-                <div class="col-md-6"><label class="form-label">Description</label><textarea name="description" class="form-control"></textarea></div>
-                <div class="col-md-3"><label class="form-label">Start Date</label><input type="date" name="start_date" class="form-control"></div>
-                <div class="col-md-3"><label class="form-label">End Date</label><input type="date" name="end_date" class="form-control"></div>
-            </div>
-            <div class="mt-3"><button type="submit" name="add_project" class="btn btn-primary"><i class="bi bi-plus-circle"></i> Add Project</button></div>
-        </form>
-    </div>
-</div>
-
-<div class="card-panel">
-    <div class="card-panel-header">
-        <h5><i class="bi bi-table"></i> All Projects</h5><span class="text-muted"><?= $total ?> records</span>
-    </div>
-    <div class="card-panel-body p-0">
+    <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table">
                 <thead>
@@ -79,7 +57,7 @@ include("includes/header.php");
                 <tbody>
                     <?php if ($total === 0): ?>
                         <tr>
-                            <td colspan="6" class="table-empty"><i class="bi bi-folder-x"></i> No projects yet</td>
+                            <td colspan="6" class="text-center py-4 text-muted">No projects yet</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($projects as $row): ?>
@@ -93,7 +71,7 @@ include("includes/header.php");
                                     <form method="POST" action="delete_project.php" onsubmit="return confirm('Delete this project?')" style="display:inline">
                                         <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
                                         <input type="hidden" name="id" value="<?= $row['project_id'] ?>">
-                                        <button type="submit" class="btn-icon delete"><i class="bi bi-trash"></i></button>
+                                        <button type="submit" class="btn-icon"><i class="bi bi-trash"></i></button>
                                     </form>
                                 </td>
                             </tr>
@@ -104,4 +82,40 @@ include("includes/header.php");
         </div>
     </div>
 </div>
+
+<!-- SLIDE-OUT DRAWER FOR ADD PROJECT (RIGHT SIDE) -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="addProjectCanvas" style="width: 400px;">
+    <div class="offcanvas-header">
+        <h5><i class="bi bi-folder-plus text-success"></i> New Project</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
+
+            <div class="mb-3">
+                <label class="form-label">Project Name</label>
+                <input type="text" name="project_name" class="form-control" required autofocus>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Description</label>
+                <textarea name="description" class="form-control" rows="3"></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Start Date</label>
+                <input type="date" name="start_date" class="form-control">
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label">End Date</label>
+                <input type="date" name="end_date" class="form-control">
+            </div>
+
+            <button type="submit" name="add_project" class="btn btn-primary w-100">Create Project</button>
+        </form>
+    </div>
+</div>
+
 <?php include("includes/footer.php"); ?>

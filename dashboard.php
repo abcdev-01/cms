@@ -14,7 +14,7 @@ try {
         FROM tasks t
         LEFT JOIN projects p ON t.project_id = p.project_id
         LEFT JOIN users u ON t.assigned_to = u.user_id
-        ORDER BY t.created_at DESC LIMIT 8
+        ORDER BY t.created_at DESC LIMIT 6
     ")->fetchAll();
 } catch (PDOException $e) {
   error_log("Dashboard Error: " . $e->getMessage());
@@ -28,18 +28,13 @@ include("includes/header.php");
 
 <?php display_flash(); ?>
 
-<div class="page-header">
-  <h4>Dashboard</h4>
-  <p>Overview of your workspace</p>
-</div>
-
 <!-- Quick Actions -->
-<div class="quick-actions-panel">
+<div class="quick-actions">
   <h5>Quick Actions</h5>
   <p>Frequently used administrative functions</p>
-  <div class="actions-row">
-    <a href="projects.php" class="btn-pill"><i class="bi bi-plus-circle"></i> Add Project</a>
-    <a href="tasks.php" class="btn-pill"><i class="bi bi-check-square"></i> Add Task</a>
+  <div class="action-buttons">
+    <a href="projects.php" class="btn-pill"><i class="bi bi-folder-plus"></i> New Project</a>
+    <a href="tasks.php" class="btn-pill"><i class="bi bi-plus-square"></i> Add Task</a>
     <a href="categories.php" class="btn-pill"><i class="bi bi-tag"></i> Manage Categories</a>
     <a href="task_progress.php" class="btn-pill"><i class="bi bi-arrow-repeat"></i> Update Progress</a>
   </div>
@@ -69,40 +64,77 @@ include("includes/header.php");
   </div>
 </div>
 
-<!-- Recent Tasks -->
-<div class="card-panel">
-  <div class="card-panel-header">
-    <h5>Recent Tasks</h5>
-    <a href="tasks.php" class="btn btn-outline-primary btn-sm">View All</a>
-  </div>
-  <div class="card-panel-body p-0">
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Task</th>
-          <th>Project</th>
-          <th>Assigned To</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        <?php if (count($recent_tasks) === 0): ?>
-          <tr>
-            <td colspan="4" class="text-center py-4 text-muted">No tasks yet</td>
-          </tr>
-        <?php else: ?>
-          <?php foreach ($recent_tasks as $row): ?>
+<!-- Bottom Grid -->
+<div class="dashboard-grid">
+
+  <!-- Left: Recent Tasks -->
+  <div class="card">
+    <div class="card-header">
+      <h5>Recent Tasks</h5>
+      <a href="tasks.php" class="btn btn-outline">View All</a>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
             <tr>
-              <td><strong><?= htmlspecialchars($row['task_title']) ?></strong></td>
-              <td><?= htmlspecialchars($row['project_name'] ?? '—') ?></td>
-              <td><?= htmlspecialchars($row['assigned_to'] ?? 'Unassigned') ?></td>
-              <td><span class="badge-status <?= strtolower($row['status']) ?>"><?= htmlspecialchars($row['status']) ?></span></td>
+              <th>Task</th>
+              <th>Project</th>
+              <th>Status</th>
             </tr>
-          <?php endforeach; ?>
-        <?php endif; ?>
-      </tbody>
-    </table>
+          </thead>
+          <tbody>
+            <?php if (count($recent_tasks) === 0): ?>
+              <tr>
+                <td colspan="3" class="text-center py-4 text-muted">No tasks yet</td>
+              </tr>
+            <?php else: ?>
+              <?php foreach ($recent_tasks as $row): ?>
+                <tr>
+                  <td><strong><?= htmlspecialchars($row['task_title']) ?></strong></td>
+                  <td><?= htmlspecialchars($row['project_name'] ?? '—') ?></td>
+                  <td><span class="badge <?= strtolower($row['status']) ?>"><?= htmlspecialchars($row['status']) ?></span></td>
+                </tr>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
+
+  <!-- Right: Overview -->
+  <div class="card">
+    <div class="card-header">
+      <h5>Task Overview</h5>
+    </div>
+    <div class="card-body">
+      <p class="text-muted mb-2" style="font-size: 0.85rem;">Completion Rate</p>
+      <?php
+      $completion_rate = $total_tasks > 0 ? round(($completed / $total_tasks) * 100) : 0;
+      ?>
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="progress flex-grow-1" style="height: 8px; border-radius: 4px; background: var(--bg-hover);">
+          <div class="progress-bar" role="progressbar" style="width: <?= $completion_rate ?>%; background: var(--success); border-radius: 4px;" aria-valuenow="<?= $completion_rate ?>" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+        <strong style="font-size: 0.9rem;"><?= $completion_rate ?>%</strong>
+      </div>
+
+      <div class="d-flex justify-content-between py-2 border-bottom" style="font-size: 0.9rem;">
+        <span class="text-muted">Total Tasks</span>
+        <strong><?= $total_tasks ?></strong>
+      </div>
+      <div class="d-flex justify-content-between py-2 border-bottom" style="font-size: 0.9rem;">
+        <span class="text-muted">Completed</span>
+        <strong style="color: var(--success);"><?= $completed ?></strong>
+      </div>
+      <div class="d-flex justify-content-between py-2" style="font-size: 0.9rem;">
+        <span class="text-muted">Pending / In Progress</span>
+        <strong style="color: var(--text-muted);"><?= $pending ?></strong>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <?php include("includes/footer.php"); ?>

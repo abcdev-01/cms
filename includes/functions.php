@@ -2,7 +2,7 @@
 // includes/functions.php
 
 // Start session if not started
-function start_session()
+function start_session(): void
 {
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
@@ -10,17 +10,18 @@ function start_session()
 }
 
 // Check if user is logged in, otherwise redirect
-function require_login()
+function require_login(): void
 {
     start_session();
     if (!isset($_SESSION['user_id'])) {
+        $_SESSION['redirect_after_login'] = $_SERVER['REQUEST_URI'];
         header("Location: login.php");
         exit();
     }
 }
 
 // Generate CSRF Token
-function generate_csrf()
+function generate_csrf(): string
 {
     start_session();
     if (empty($_SESSION['csrf_token'])) {
@@ -30,7 +31,7 @@ function generate_csrf()
 }
 
 // Verify CSRF Token (call this on POST requests)
-function verify_csrf($token)
+function verify_csrf(string $token): void
 {
     start_session();
     if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
@@ -39,13 +40,13 @@ function verify_csrf($token)
 }
 
 // Flash Messages (Professional alerts)
-function set_flash($type, $message)
+function set_flash(string $type, string $message): void
 {
     start_session();
     $_SESSION['flash'] = ['type' => $type, 'message' => $message];
 }
 
-function display_flash()
+function display_flash(): void
 {
     start_session();
     if (isset($_SESSION['flash'])) {
