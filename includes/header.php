@@ -1,3 +1,21 @@
+<?php
+// Fetch notifications (Pending / In Progress tasks)
+$notif_count = 0;
+$notifications = [];
+
+if (isset($pdo)) {
+  try {
+    // Get count of uncompleted tasks
+    $notif_count = $pdo->query("SELECT COUNT(*) FROM tasks WHERE status = 'Pending' OR status = 'In Progress'")->fetchColumn();
+
+    // Get the 5 most recent uncompleted tasks
+    $notif_stmt = $pdo->query("SELECT task_id, task_title FROM tasks WHERE status = 'Pending' OR status = 'In Progress' ORDER BY created_at DESC LIMIT 5");
+    $notifications = $notif_stmt->fetchAll();
+  } catch (PDOException $e) {
+    // Fail silently if no DB connection (e.g. on login page)
+  }
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -61,14 +79,48 @@
           </div>
         </div>
 
-        <div class="search-box">
-          <i class="bi bi-search"></i>
-          <!-- ADDED ID HERE FOR THE SEARCH SCRIPT -->
-          <input type="text" id="tableSearch" placeholder="Search records...">
-        </div>
+        <!-- Hides search on Dashboard, shows on all other pages -->
+        <?php if (($active_page ?? '') !== 'dashboard'): ?>
+          <div class="search-box">
+            <i class="bi bi-search"></i>
+            <input type="text" id="tableSearch" placeholder="Search records...">
+          </div>
+        <?php endif; ?>
 
         <div class="nav-right">
-          <i class="bi bi-bell nav-icon"></i>
+
+          <!-- FUNCTIONAL NOTIFICATION BELL -->
+          <div class="dropdown">
+            <button class="nav-icon-btn" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications">
+              <i class="bi bi-bell"></i>
+              <?php if ($notif_count > 0): ?>
+                <span class="notification-badge"><?= $notif_count ?></span>
+              <?php endif; ?>
+            </button>
+
+            <ul class="dropdown-menu dropdown-menu-end notification-dropdown">
+              <li class="dropdown-header">Pending Tasks (<?= $notif_count ?>)</li>
+
+              <?php if (count($notifications) === 0): ?>
+                <li><a class="dropdown-item text-muted text-center py-3" href="#">No pending tasks. You're all caught up! 🎉</a></li>
+              <?php else: ?>
+                <?php foreach ($notifications as $notif): ?>
+                  <li>
+                    <a class="dropdown-item" href="tasks.php">
+                      <i class="bi bi-circle-fill text-warning me-2" style="font-size: 0.5rem;"></i>
+                      <?= htmlspecialchars($notif['task_title']) ?>
+                    </a>
+                  </li>
+                <?php endforeach; ?>
+                <li>
+                  <hr class="dropdown-divider">
+                </li>
+                <li><a class="dropdown-item text-center fw-bold" href="tasks.php" style="color: var(--accent);">View All Tasks</a></li>
+              <?php endif; ?>
+            </ul>
+          </div>
+
+          <!-- USER PROFILE -->
           <div class="user-pill">
             <img src="https://ui-avatars.com/api/?name=<?= urlencode($_SESSION['full_name'] ?? 'Admin') ?>&background=c2a578&color=fff" alt="User">
             <span><?= htmlspecialchars($_SESSION['full_name'] ?? 'Admin') ?></span>

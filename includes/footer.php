@@ -5,7 +5,6 @@
               <div class="footer-content">
                 <p>&copy; <?= date('Y') ?> TaskFlow. All rights reserved.</p>
                 <div class="footer-links">
-                  <!-- UPDATED HREFS HERE -->
                   <a href="privacy.php">Privacy Policy</a>
                   <span class="divider">•</span>
                   <a href="terms.php">Terms of Service</a>
@@ -18,7 +17,7 @@
             </div> <!-- Close main-wrapper -->
             </div> <!-- Close app-wrapper -->
 
-            <!-- Bootstrap JS -->
+            <!-- Bootstrap JS (Required for Dropdowns and Offcanvas) -->
             <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
             <!-- Sidebar Toggle Script -->
@@ -43,8 +42,9 @@
                 const searchInput = document.getElementById("tableSearch");
 
                 if (searchInput) {
-                  searchInput.addEventListener("keyup", function() {
-                    const filter = searchInput.value.toLowerCase();
+                  // Using 'input' instead of 'keyup' so it filters instantly
+                  searchInput.addEventListener("input", function() {
+                    const filter = searchInput.value.toLowerCase().trim();
                     const tableBodies = document.querySelectorAll("table tbody");
 
                     tableBodies.forEach(tbody => {
@@ -52,17 +52,20 @@
                       let visibleCount = 0;
 
                       rows.forEach(row => {
+                        // Skip the "Empty State" row
                         if (row.classList.contains("empty-state-row")) return;
 
                         const text = row.textContent.toLowerCase();
+
                         if (text.includes(filter)) {
-                          row.style.display = "";
+                          row.style.display = ""; // Show
                           visibleCount++;
                         } else {
-                          row.style.display = "none";
+                          row.style.display = "none"; // Hide
                         }
                       });
 
+                      // Handle the "No results found" message
                       const emptyRow = tbody.querySelector(".empty-state-row");
                       if (visibleCount === 0 && filter !== "") {
                         if (!emptyRow) {
