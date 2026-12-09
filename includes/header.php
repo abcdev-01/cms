@@ -56,7 +56,7 @@ if (isset($pdo)) {
         <a href="categories.php" class="nav-item <?= ($active_page ?? '') === 'categories' ? 'active' : '' ?>">
           <i class="bi bi-tags"></i> Categories
         </a>
-        <a href="task_progress.php" class="nav-item <?= ($active_page ?? '') === 'task_progress' ? 'active' : '' ?>">
+        <a href="task-progress.php" class="nav-item <?= ($active_page ?? '') === 'task-progress' ? 'active' : '' ?>">
           <i class="bi bi-bar-chart"></i> Progress
         </a>
 
@@ -74,7 +74,7 @@ if (isset($pdo)) {
         <!-- ONLY WORKERS SEE THIS -->
         <?php if ($user_role === 'Worker'): ?>
           <div style="font-size: 0.7rem; font-weight: 700; color: var(--text-light); text-transform: uppercase; margin: 16px 0 8px 12px; letter-spacing: 1px;">Support</div>
-          <a href="submit_report.php" class="nav-item <?= ($active_page ?? '') === 'submit_report' ? 'active' : '' ?>">
+          <a href="submit-report.php" class="nav-item <?= ($active_page ?? '') === 'submit-report' ? 'active' : '' ?>">
             <i class="bi bi-bug"></i> Submit Bug/Report
           </a>
         <?php endif; ?>

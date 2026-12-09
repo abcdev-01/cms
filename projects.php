@@ -68,7 +68,7 @@ include("includes/header.php");
                                 <td><?= $row['start_date'] ? date('d M Y', strtotime($row['start_date'])) : '—' ?></td>
                                 <td><?= $row['end_date'] ? date('d M Y', strtotime($row['end_date'])) : '—' ?></td>
                                 <td>
-                                    <form method="POST" action="delete_project.php" onsubmit="return confirm('Delete this project?')" style="display:inline">
+                                    <form method="POST" action="delete-project.php" onsubmit="return confirm('Delete this project?')" style="display:inline">
                                         <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
                                         <input type="hidden" name="id" value="<?= $row['project_id'] ?>">
                                         <button type="submit" class="btn-icon"><i class="bi bi-trash"></i></button>

@@ -5,7 +5,7 @@ require_login();
 
 $user_id = $_SESSION['user_id'];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_report'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit-report'])) {
     verify_csrf($_POST['csrf_token']);
     $subject = trim($_POST['subject']);
     $message = trim($_POST['message']);
@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_report'])) {
         error_log("Report Submit Error: " . $e->getMessage());
         set_flash('danger', "Failed to submit report.");
     }
-    header("Location: submit_report.php");
+    header("Location: submit-report.php");
     exit();
 }
 
@@ -29,7 +29,7 @@ $stmt->execute([$user_id]);
 $my_reports = $stmt->fetchAll();
 
 $page_title = "Submit a Bug / Report";
-$active_page = "submit_report";
+$active_page = "submit-report";
 include("includes/header.php");
 ?>
 
@@ -53,7 +53,7 @@ include("includes/header.php");
                     <label class="form-label">Details</label>
                     <textarea name="message" class="form-control" rows="5" required></textarea>
                 </div>
-                <button type="submit" name="submit_report" class="btn btn-primary">Send to Manager</button>
+                <button type="submit" name="submit-report" class="btn btn-primary">Send to Manager</button>
             </form>
         </div>
     </div>

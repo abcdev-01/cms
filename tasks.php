@@ -125,7 +125,7 @@ include("includes/header.php");
                                 <td><?= $row['due_date'] ? date('d M Y', strtotime($row['due_date'])) : '—' ?></td>
                                 <?php if ($user_role !== 'Worker'): ?>
                                     <td>
-                                        <form method="POST" action="delete_task.php" onsubmit="return confirm('Delete this task?')" style="display:inline">
+                                        <form method="POST" action="delete-task.php" onsubmit="return confirm('Delete this task?')" style="display:inline">
                                             <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
                                             <input type="hidden" name="id" value="<?= $row['task_id'] ?>">
                                             <button type="submit" class="btn-icon"><i class="bi bi-trash"></i></button>

@@ -64,7 +64,7 @@ include("includes/header.php");
                                 </td>
                                 <td><?= htmlspecialchars($row['color']) ?></td>
                                 <td>
-                                    <form method="POST" action="delete_category.php" onsubmit="return confirm('Delete this category?')" style="display:inline">
+                                    <form method="POST" action="delete-category.php" onsubmit="return confirm('Delete this category?')" style="display:inline">
                                         <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
                                         <input type="hidden" name="id" value="<?= $row['category_id'] ?>">
                                         <button type="submit" class="btn-icon"><i class="bi bi-trash"></i></button>

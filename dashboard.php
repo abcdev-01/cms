@@ -68,9 +68,9 @@ include("includes/header.php");
       <a href="projects.php" class="btn-pill"><i class="bi bi-folder-plus"></i> New Project</a>
       <a href="tasks.php" class="btn-pill"><i class="bi bi-plus-square"></i> Add Task</a>
     <?php endif; ?>
-    <a href="task_progress.php" class="btn-pill"><i class="bi bi-arrow-repeat"></i> Update Progress</a>
+    <a href="task-progress.php" class="btn-pill"><i class="bi bi-arrow-repeat"></i> Update Progress</a>
     <?php if ($user_role === 'Worker'): ?>
-      <a href="submit_report.php" class="btn-pill"><i class="bi bi-bug"></i> Report a Bug</a>
+      <a href="submit-report.php" class="btn-pill"><i class="bi bi-bug"></i> Report a Bug</a>
     <?php endif; ?>
   </div>
 </div>
