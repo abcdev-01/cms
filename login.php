@@ -1,27 +1,24 @@
 <?php
-session_start();
-include("includes/connection.php");
+require_once "includes/connection.php";
+require_once "includes/functions.php";
+start_session();
 
 if (isset($_SESSION['user_id'])) {
     header("Location: dashboard.php");
     exit();
 }
 
-$error = '';
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
+    verify_csrf($_POST['csrf_token']);
+
     $email = trim($_POST['email']);
     $password = $_POST['password'];
 
     try {
-        // PDO Prepare and Execute
         $stmt = $pdo->prepare("SELECT user_id, full_name, password FROM users WHERE email = ?");
         $stmt->execute([$email]);
-        
-        // Fetch the user row (returns false if no user found)
         $user = $stmt->fetch();
 
-        // Check if user exists AND the password matches
         if ($user && password_verify($password, $user['password'])) {
             session_regenerate_id(true);
             $_SESSION['user_id'] = $user['user_id'];
@@ -29,15 +26,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
             header("Location: dashboard.php");
             exit();
         } else {
-            $error = "Invalid email or password.";
+            set_flash('danger', 'Invalid email or password.');
+            header("Location: login.php");
+            exit();
         }
     } catch (PDOException $e) {
-        $error = "Database error: " . $e->getMessage();
+        error_log("Login Error: " . $e->getMessage());
+        set_flash('danger', 'A system error occurred. Please try again.');
+        header("Location: login.php");
+        exit();
     }
 }
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -46,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body class="login-page">
     <div class="login-card">
         <div class="login-logo">
@@ -53,10 +57,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
             <h2>TaskFlow</h2>
             <p>Task Management System</p>
         </div>
-        <?php if ($error): ?>
-            <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
-        <?php endif; ?>
+
+        <?php display_flash(); ?>
+
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
             <div class="input-group mb-2">
                 <span class="input-group-text"><i class="bi bi-envelope-fill"></i></span>
                 <input type="email" name="email" class="form-control" placeholder="admin@example.com" required>
@@ -70,4 +75,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
         <div class="login-footer">&copy; <?= date('Y') ?> TaskFlow</div>
     </div>
 </body>
+
 </html>

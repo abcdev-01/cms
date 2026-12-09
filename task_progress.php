@@ -1,65 +1,37 @@
 <?php
-session_start();
-include("includes/connection.php");
-if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
-    exit();
-}
+require_once "includes/connection.php";
+require_once "includes/functions.php";
+require_login();
 
-$success = $error = '';
-$csrf_token = bin2hex(random_bytes(32));
-$_SESSION['csrf_token'] = $csrf_token;
-
-// Update progress
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_progress'])) {
-    if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
-        die("CSRF validation failed.");
-    }
+    verify_csrf($_POST['csrf_token']);
+
     $task_id = $_POST['task_id'];
     $status = $_POST['status'];
     $notes = trim($_POST['notes'] ?? '');
 
     try {
-        // Update task status
         $stmt1 = $pdo->prepare("UPDATE tasks SET status = ? WHERE task_id = ?");
-        $res1 = $stmt1->execute([$status, $task_id]);
-        
-        // Insert progress record
+        $stmt1->execute([$status, $task_id]);
+
         $stmt2 = $pdo->prepare("INSERT INTO task_progress (task_id, status, notes) VALUES (?, ?, ?)");
-        $res2 = $stmt2->execute([$task_id, $status, $notes]);
-        
-        if ($res1 && $res2) {
-            $success = "Progress updated successfully.";
-        } else {
-            $error = "Failed to update progress.";
-        }
+        $stmt2->execute([$task_id, $status, $notes]);
+
+        set_flash('success', "Progress updated successfully.");
     } catch (PDOException $e) {
-        $error = "Database error: " . $e->getMessage();
+        error_log("Progress Update Error: " . $e->getMessage());
+        set_flash('danger', "Failed to update progress.");
     }
+    header("Location: task_progress.php");
+    exit();
 }
 
 try {
-    // Fetch tasks for dropdown
-    $tasks = $pdo->query("
-        SELECT t.task_id, t.task_title, p.project_name 
-        FROM tasks t 
-        LEFT JOIN projects p ON t.project_id = p.project_id
-        ORDER BY t.task_id DESC
-    ")->fetchAll();
-
-    // Fetch progress history
-    $progress = $pdo->query("
-        SELECT tp.*, t.task_title, u.full_name AS assigned_to 
-        FROM task_progress tp
-        JOIN tasks t ON tp.task_id = t.task_id
-        LEFT JOIN users u ON t.assigned_to = u.user_id
-        ORDER BY tp.progress_id DESC
-    ")->fetchAll();
-    
+    $tasks = $pdo->query("SELECT t.task_id, t.task_title, p.project_name FROM tasks t LEFT JOIN projects p ON t.project_id = p.project_id ORDER BY t.task_id DESC")->fetchAll();
+    $progress = $pdo->query("SELECT tp.*, t.task_title FROM task_progress tp JOIN tasks t ON tp.task_id = t.task_id ORDER BY tp.progress_id DESC")->fetchAll();
     $total = count($progress);
-
 } catch (PDOException $e) {
-    die("Error loading task data: " . $e->getMessage());
+    die("Error loading data.");
 }
 
 $page_title = "Task Progress";
@@ -70,16 +42,7 @@ include("includes/header.php");
 <div class="page-header">
     <h4><i class="bi bi-arrow-repeat text-primary me-2"></i>Task Progress</h4>
 </div>
-<?php if ($success): ?>
-    <div class="alert alert-success">
-        <?= $success ?>
-    </div>
-<?php endif; ?>
-<?php if ($error): ?>
-    <div class="alert alert-danger">
-        <?= htmlspecialchars($error) ?>
-    </div>
-<?php endif; ?>
+<?php display_flash(); ?>
 
 <div class="card-panel">
     <div class="card-panel-header">
@@ -87,37 +50,26 @@ include("includes/header.php");
     </div>
     <div class="card-panel-body">
         <form method="POST">
-            <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
+            <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
             <div class="row g-3">
                 <div class="col-md-5">
                     <label class="form-label">Task</label>
                     <select name="task_id" class="form-select" required>
                         <option value="">Select Task</option>
                         <?php foreach ($tasks as $t): ?>
-                            <option value="<?= $t['task_id'] ?>">
-                                <?= htmlspecialchars($t['task_title']) . ' (' . htmlspecialchars($t['project_name'] ?? 'No project') . ')' ?>
-                            </option>
+                            <option value="<?= $t['task_id'] ?>"><?= htmlspecialchars($t['task_title']) ?> (<?= htmlspecialchars($t['project_name'] ?? 'No project') ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label">New Status</label>
-                    <select name="status" class="form-select" required>
+                <div class="col-md-3"><label class="form-label">New Status</label><select name="status" class="form-select" required>
                         <option>Pending</option>
                         <option>In Progress</option>
                         <option>Completed</option>
                         <option>Blocked</option>
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Notes (optional)</label>
-                    <input type="text" name="notes" class="form-control" placeholder="e.g. Started working on this">
-                </div>
+                    </select></div>
+                <div class="col-md-4"><label class="form-label">Notes (optional)</label><input type="text" name="notes" class="form-control"></div>
             </div>
-            <div class="mt-3">
-                <button type="submit" name="update_progress" class="btn btn-success"><i class="bi bi-check-circle"></i>
-                    Update</button>
-            </div>
+            <div class="mt-3"><button type="submit" name="update_progress" class="btn btn-success"><i class="bi bi-check-circle"></i> Update</button></div>
         </form>
     </div>
 </div>
@@ -142,8 +94,7 @@ include("includes/header.php");
                     <tr>
                         <td colspan="5" class="table-empty">No progress records</td>
                     </tr>
-                <?php else: ?>
-                    <?php foreach ($progress as $row): ?>
+                    <?php else: foreach ($progress as $row): ?>
                         <tr>
                             <td><?= $row['progress_id'] ?></td>
                             <td><strong><?= htmlspecialchars($row['task_title']) ?></strong></td>
@@ -151,11 +102,10 @@ include("includes/header.php");
                             <td><?= htmlspecialchars($row['notes'] ?? '—') ?></td>
                             <td><?= date('d M Y, h:i A', strtotime($row['updated_at'])) ?></td>
                         </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
+                <?php endforeach;
+                endif; ?>
             </tbody>
         </table>
     </div>
 </div>
-
 <?php include("includes/footer.php"); ?>

@@ -1,28 +1,20 @@
 <?php
-session_start();
-include("includes/connection.php");
+require_once "includes/connection.php";
+require_once "includes/functions.php";
+require_login();
 
-if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
-    exit();
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id']) && isset($_POST['csrf_token'])) {
-    if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
-        die("CSRF validation failed.");
-    }
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
+    verify_csrf($_POST['csrf_token']);
     $id = (int) $_POST['id'];
 
     try {
-        // Prepared statement to prevent SQL injection
         $stmt = $pdo->prepare("DELETE FROM tasks WHERE task_id = ?");
         $stmt->execute([$id]);
+        set_flash('success', "Task deleted successfully.");
     } catch (PDOException $e) {
-        // Optional: Log the error if needed. 
-        // We let it fail silently here to match the original behavior, then redirect.
+        error_log("Delete Task Error: " . $e->getMessage());
+        set_flash('danger', "Failed to delete task.");
     }
 }
-
 header("Location: tasks.php");
 exit();
-?>

@@ -1,31 +1,20 @@
 <?php
-session_start();
-include("includes/connection.php");
-if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
-    exit();
-}
+require_once "includes/connection.php";
+require_once "includes/functions.php";
+require_login();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id']) && isset($_POST['csrf_token'])) {
-    if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
-        die("CSRF validation failed.");
-    }
-    
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
+    verify_csrf($_POST['csrf_token']);
     $id = (int) $_POST['id'];
-    
+
     try {
-        // PDO Prepare and Execute
         $stmt = $pdo->prepare("DELETE FROM projects WHERE project_id = ?");
-        $res = $stmt->execute([$id]);
-        
-        if (!$res) {
-            // log error
-        }
+        $stmt->execute([$id]);
+        set_flash('success', "Project deleted successfully.");
     } catch (PDOException $e) {
-        // Optional: Log the error or die($e->getMessage());
-        // Since the original code just silently failed and redirected, we'll do the same.
+        error_log("Delete Project Error: " . $e->getMessage());
+        set_flash('danger', "Failed to delete project. It may have associated tasks.");
     }
 }
 header("Location: projects.php");
 exit();
-?>

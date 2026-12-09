@@ -1,32 +1,24 @@
 <?php
-session_start();
-include("includes/connection.php");
-if (!isset($_SESSION['user_id'])) {
-  header("Location: login.php");
-  exit();
-}
+require_once "includes/connection.php";
+require_once "includes/functions.php";
+require_login();
 
 try {
-    // --- STATS ---
-    // Using fetchColumn() is the fastest way to get a single number (COUNT)
-    $total_projects = $pdo->query("SELECT COUNT(*) FROM projects")->fetchColumn();
-    $total_tasks    = $pdo->query("SELECT COUNT(*) FROM tasks")->fetchColumn();
-    $completed      = $pdo->query("SELECT COUNT(*) FROM tasks WHERE status='Completed'")->fetchColumn();
-    $pending        = $pdo->query("SELECT COUNT(*) FROM tasks WHERE status='Pending' OR status='In Progress'")->fetchColumn();
+  $total_projects = $pdo->query("SELECT COUNT(*) FROM projects")->fetchColumn();
+  $total_tasks    = $pdo->query("SELECT COUNT(*) FROM tasks")->fetchColumn();
+  $completed      = $pdo->query("SELECT COUNT(*) FROM tasks WHERE status='Completed'")->fetchColumn();
+  $pending        = $pdo->query("SELECT COUNT(*) FROM tasks WHERE status='Pending' OR status='In Progress'")->fetchColumn();
 
-    // --- RECENT TASKS ---
-    // 1. Prepare the query
-    $stmt = $pdo->query("SELECT t.task_title, p.project_name, u.full_name AS assigned_to, t.status
-                         FROM tasks t
-                         LEFT JOIN projects p ON t.project_id = p.project_id
-                         LEFT JOIN users u ON t.assigned_to = u.user_id
-                         ORDER BY t.created_at DESC LIMIT 8");
-    
-    // 2. Fetch all results into an array
-    $recent_tasks = $stmt->fetchAll();
-
+  $recent_tasks = $pdo->query("
+        SELECT t.task_title, p.project_name, u.full_name AS assigned_to, t.status
+        FROM tasks t
+        LEFT JOIN projects p ON t.project_id = p.project_id
+        LEFT JOIN users u ON t.assigned_to = u.user_id
+        ORDER BY t.created_at DESC LIMIT 8
+    ")->fetchAll();
 } catch (PDOException $e) {
-    die("Database error: " . $e->getMessage());
+  error_log("Dashboard Error: " . $e->getMessage());
+  die("Error loading dashboard data.");
 }
 
 $page_title = "Dashboard";
@@ -36,6 +28,7 @@ include("includes/header.php");
 ?>
 
 <div class="stats-grid">
+  <!-- Stat Cards (Same HTML as before) -->
   <div class="stat-card">
     <div class="stat-icon projects"><i class="bi bi-folder-fill"></i></div>
     <div class="stat-info">
@@ -68,8 +61,7 @@ include("includes/header.php");
 
 <div class="card-panel">
   <div class="card-panel-header">
-    <h5><i class="bi bi-clock-history"></i> Recent Tasks</h5>
-    <a href="tasks.php" class="btn btn-outline-primary btn-sm">View All</a>
+    <h5><i class="bi bi-clock-history"></i> Recent Tasks</h5><a href="tasks.php" class="btn btn-outline-primary btn-sm">View All</a>
   </div>
   <div class="card-panel-body p-0">
     <div class="table-responsive">
@@ -83,21 +75,17 @@ include("includes/header.php");
           </tr>
         </thead>
         <tbody>
-          <?php if (count($recent_tasks) === 0): ?> <!-- Use count() on the array -->
+          <?php if (count($recent_tasks) === 0): ?>
             <tr>
               <td colspan="4" class="table-empty"><i class="bi bi-inbox"></i> No tasks yet</td>
             </tr>
           <?php else: ?>
-            <?php foreach ($recent_tasks as $row): ?> <!-- Use foreach instead of while/fetch -->
+            <?php foreach ($recent_tasks as $row): ?>
               <tr>
                 <td><strong><?= htmlspecialchars($row['task_title']) ?></strong></td>
                 <td><?= htmlspecialchars($row['project_name'] ?? '—') ?></td>
                 <td><?= htmlspecialchars($row['assigned_to'] ?? 'Unassigned') ?></td>
-                <td>
-                  <span class="badge-status <?= strtolower($row['status']) ?>">
-                    <?= htmlspecialchars($row['status']) ?>
-                  </span>
-                </td>
+                <td><span class="badge-status <?= strtolower($row['status']) ?>"><?= htmlspecialchars($row['status']) ?></span></td>
               </tr>
             <?php endforeach; ?>
           <?php endif; ?>
@@ -106,5 +94,4 @@ include("includes/header.php");
     </div>
   </div>
 </div>
-
 <?php include("includes/footer.php"); ?>
