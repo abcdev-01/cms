@@ -81,7 +81,8 @@ include("includes/header.php");
                         <tr>
                             <td colspan="6" class="table-empty"><i class="bi bi-folder-x"></i> No projects yet</td>
                         </tr>
-                        <?php else: foreach ($projects as $row): ?>
+                    <?php else: ?>
+                        <?php foreach ($projects as $row): ?>
                             <tr>
                                 <td><?= $row['project_id'] ?></td>
                                 <td><strong><?= htmlspecialchars($row['project_name']) ?></strong></td>
@@ -96,8 +97,8 @@ include("includes/header.php");
                                     </form>
                                 </td>
                             </tr>
-                    <?php endforeach;
-                    endif; ?>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>

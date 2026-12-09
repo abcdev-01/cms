@@ -17,14 +17,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
     $created_by = $_SESSION['user_id'];
 
     try {
+        // Start a transaction
+        $pdo->beginTransaction();
+
         $stmt = $pdo->prepare("INSERT INTO tasks (task_title, description, project_id, category_id, assigned_to, priority, status, due_date, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([$title, $desc, $project_id, $category_id, $assigned_to, $priority, $status, $due_date, $created_by]);
 
-        $progress_stmt = $pdo->prepare("INSERT INTO task_progress (task_id, status, notes) VALUES (currval('tasks_task_id_seq'), ?, 'Task created')");
-        $progress_stmt->execute([$status]);
+        // Get the ID of the task we just created safely
+        $new_task_id = $pdo->lastInsertId();
+
+        $progress_stmt = $pdo->prepare("INSERT INTO task_progress (task_id, status, notes) VALUES (?, ?, 'Task created')");
+        $progress_stmt->execute([$new_task_id, $status]);
+
+        // If we reach here, both queries succeeded. Commit the changes to the database.
+        $pdo->commit();
 
         set_flash('success', "Task <strong>" . htmlspecialchars($title) . "</strong> added.");
     } catch (PDOException $e) {
+        // If anything fails, undo both inserts
+        $pdo->rollBack();
         error_log("Task Add Error: " . $e->getMessage());
         set_flash('danger', "Failed to add task.");
     }
@@ -136,7 +147,8 @@ include("includes/header.php");
                         <tr>
                             <td colspan="9" class="table-empty"><i class="bi bi-clipboard-x"></i> No tasks yet</td>
                         </tr>
-                        <?php else: foreach ($tasks as $row): ?>
+                    <?php else: ?>
+                        <?php foreach ($tasks as $row): ?>
                             <tr>
                                 <td><?= $row['task_id'] ?></td>
                                 <td><strong><?= htmlspecialchars($row['task_title']) ?></strong></td>
@@ -154,8 +166,8 @@ include("includes/header.php");
                                     </form>
                                 </td>
                             </tr>
-                    <?php endforeach;
-                    endif; ?>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>

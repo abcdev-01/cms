@@ -1,82 +1,73 @@
-<?php
-/* Expects: $page_title, $active_page, $page_subtitle (optional) */
-$page_subtitle = $page_subtitle ?? 'Task Management System';
-?>
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>
-    <?= htmlspecialchars($page_title) ?> — TaskFlow
-  </title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><?= $page_title ?? 'TaskFlow' ?> — TaskFlow</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
+  <!-- The Invisible Hover Trigger for the Sidebar -->
+  <div class="sidebar-trigger" id="sidebarTrigger"></div>
 
-  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+  <div class="app-wrapper">
 
-  <aside class="sidebar" id="sidebar">
-    <button class="sidebar-close" onclick="closeSidebar()">×</button>
-    <div class="sidebar-brand">
-      <div class="brand-icon"><i class="bi bi-list-task"></i></div>
-      <div>
-        <h4>TaskFlow</h4>
-        <span>Task Management</span>
+    <!-- Sidebar (Notice the id="mainSidebar") -->
+    <aside class="sidebar" id="mainSidebar">
+      <div class="sidebar-brand">
+        <i class="bi bi-hexagon-fill"></i> TaskFlow
       </div>
-    </div>
-    <nav class="sidebar-nav">
-      <div class="nav-section">Main</div>
-      <a href="dashboard.php" class="<?= $active_page === 'dashboard' ? 'active' : '' ?>"><i
-          class="bi bi-speedometer2"></i> Dashboard</a>
-      <div class="nav-section">Manage</div>
-      <a href="projects.php" class="<?= $active_page === 'projects' ? 'active' : '' ?>"><i class="bi bi-folder"></i>
-        Projects</a>
-      <a href="categories.php" class="<?= $active_page === 'categories' ? 'active' : '' ?>"><i class="bi bi-tags"></i>
-        Categories</a>
-      <a href="tasks.php" class="<?= $active_page === 'tasks' ? 'active' : '' ?>"><i class="bi bi-list-ul"></i>
-        Tasks</a>
-      <a href="task_progress.php" class="<?= $active_page === 'task_progress' ? 'active' : '' ?>"><i
-          class="bi bi-arrow-repeat"></i> Progress</a>
-      <div class="nav-section">Account</div>
-      <a href="logout.php" class="logout-link"><i class="bi bi-box-arrow-right"></i> Logout</a>
-    </nav>
-    <div class="sidebar-footer">
-      <div class="sidebar-user">
-        <div class="avatar">
-          <img src="assets/images/logo.jpg" alt="logo" onerror="this.style.display='none'">
+      <nav class="sidebar-nav">
+        <a href="dashboard.php" class="nav-item <?= ($active_page ?? '') === 'dashboard' ? 'active' : '' ?>">
+          <i class="bi bi-grid-1x2-fill"></i> Dashboard
+        </a>
+        <a href="projects.php" class="nav-item <?= ($active_page ?? '') === 'projects' ? 'active' : '' ?>">
+          <i class="bi bi-folder2"></i> Projects
+        </a>
+        <a href="tasks.php" class="nav-item <?= ($active_page ?? '') === 'tasks' ? 'active' : '' ?>">
+          <i class="bi bi-check2-square"></i> Tasks
+        </a>
+        <a href="categories.php" class="nav-item <?= ($active_page ?? '') === 'categories' ? 'active' : '' ?>">
+          <i class="bi bi-tags"></i> Categories
+        </a>
+        <a href="task_progress.php" class="nav-item <?= ($active_page ?? '') === 'task_progress' ? 'active' : '' ?>">
+          <i class="bi bi-bar-chart"></i> Progress
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <a href="logout.php" class="nav-item">
+          <i class="bi bi-box-arrow-right"></i> Logout
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Wrapper -->
+    <div class="main-wrapper">
+
+      <!-- Top Navbar -->
+      <header class="top-navbar">
+        <div class="navbar-title">
+          <i class="bi bi-grid-1x2"></i> <?= $page_title ?? 'Dashboard' ?>
         </div>
-        <div>
-          <div class="u-name">
-            <?= htmlspecialchars($_SESSION['full_name'] ?? 'User') ?>
+
+        <div class="navbar-search">
+          <i class="bi bi-search"></i>
+          <input type="text" placeholder="Global Search">
+        </div>
+
+        <div class="navbar-actions">
+          <i class="bi bi-bell navbar-icon"></i>
+          <div class="navbar-user">
+            <img src="https://ui-avatars.com/api/?name=<?= urlencode($_SESSION['full_name'] ?? 'Admin') ?>&background=c2a578&color=fff" alt="User">
+            <span><?= htmlspecialchars($_SESSION['full_name'] ?? 'Admin') ?></span>
+            <i class="bi bi-chevron-down" style="font-size: 0.7rem; margin-left: 4px;"></i>
           </div>
-          <div class="u-role">Administrator</div>
         </div>
-      </div>
-    </div>
-  </aside>
+      </header>
 
-  <div class="main-wrap">
-    <header class="topbar">
-      <button class="topbar-toggle" onclick="openSidebar()"><i class="bi bi-list"></i></button>
-      <div class="topbar-info">
-        <h5>
-          <?= htmlspecialchars($page_title) ?>
-        </h5>
-        <p>
-          <?= htmlspecialchars($page_subtitle) ?>
-        </p>
-      </div>
-      <div class="topbar-right">
-        <span class="topbar-name">
-          <?= htmlspecialchars(explode(' ', $_SESSION['full_name'] ?? 'User')[0]) ?>
-        </span>
-        <div class="topbar-avatar"><img src="assets/images/logo.jpg" alt="logo" onerror="this.style.display='none'">
-        </div>
-      </div>
-    </header>
-    <main class="page-content">
+      <!-- Page Content Starts -->
+      <main class="page-content">

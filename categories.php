@@ -3,95 +3,113 @@ require_once "includes/connection.php";
 require_once "includes/functions.php";
 require_login();
 
-try {
-    $total_projects = $pdo->query("SELECT COUNT(*) FROM projects")->fetchColumn();
-    $total_tasks    = $pdo->query("SELECT COUNT(*) FROM tasks")->fetchColumn();
-    $completed      = $pdo->query("SELECT COUNT(*) FROM tasks WHERE status='Completed'")->fetchColumn();
-    $pending        = $pdo->query("SELECT COUNT(*) FROM tasks WHERE status='Pending' OR status='In Progress'")->fetchColumn();
+// Handle Form Submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_category'])) {
+    verify_csrf($_POST['csrf_token']);
 
-    $recent_tasks = $pdo->query("
-        SELECT t.task_title, p.project_name, u.full_name AS assigned_to, t.status
-        FROM tasks t
-        LEFT JOIN projects p ON t.project_id = p.project_id
-        LEFT JOIN users u ON t.assigned_to = u.user_id
-        ORDER BY t.created_at DESC LIMIT 8
-    ")->fetchAll();
-} catch (PDOException $e) {
-    error_log("Dashboard Error: " . $e->getMessage());
-    die("Error loading dashboard data.");
+    $name = trim($_POST['category_name']);
+    $color = trim($_POST['color']);
+
+    try {
+        $stmt = $pdo->prepare("INSERT INTO categories (category_name, color) VALUES (?, ?)");
+        $stmt->execute([$name, $color]);
+        set_flash('success', "Category <strong>" . htmlspecialchars($name) . "</strong> added successfully.");
+    } catch (PDOException $e) {
+        error_log("Category Add Error: " . $e->getMessage());
+        set_flash('danger', "Failed to add category.");
+    }
+
+    // Redirect to prevent form resubmission
+    header("Location: categories.php");
+    exit();
 }
 
-$page_title = "Dashboard";
-$page_subtitle = "Overview of your projects and tasks";
-$active_page = "dashboard";
+// Fetch Categories
+try {
+    $categories = $pdo->query("SELECT * FROM categories ORDER BY category_id")->fetchAll();
+    $total = count($categories);
+} catch (PDOException $e) {
+    error_log("Category Fetch Error: " . $e->getMessage());
+    die("Error loading categories.");
+}
+
+$page_title = "Categories";
+$active_page = "categories";
 include("includes/header.php");
 ?>
 
-<div class="stats-grid">
-    <!-- Stat Cards (Same HTML as before) -->
-    <div class="stat-card">
-        <div class="stat-icon projects"><i class="bi bi-folder-fill"></i></div>
-        <div class="stat-info">
-            <h3><?= htmlspecialchars($total_projects) ?></h3>
-            <p>Projects</p>
-        </div>
+<div class="page-header">
+    <h4><i class="bi bi-tags text-primary me-2"></i>Task Categories</h4>
+</div>
+
+<!-- Display Success/Error Messages -->
+<?php display_flash(); ?>
+
+<div class="card-panel">
+    <div class="card-panel-header">
+        <h5><i class="bi bi-plus-circle"></i> Add Category</h5>
     </div>
-    <div class="stat-card">
-        <div class="stat-icon tasks"><i class="bi bi-list-ul"></i></div>
-        <div class="stat-info">
-            <h3><?= htmlspecialchars($total_tasks) ?></h3>
-            <p>Total Tasks</p>
-        </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon completed"><i class="bi bi-check-circle-fill"></i></div>
-        <div class="stat-info">
-            <h3><?= htmlspecialchars($completed) ?></h3>
-            <p>Completed</p>
-        </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon pending"><i class="bi bi-clock-fill"></i></div>
-        <div class="stat-info">
-            <h3><?= htmlspecialchars($pending) ?></h3>
-            <p>Pending</p>
-        </div>
+    <div class="card-panel-body">
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Category Name</label>
+                    <input type="text" name="category_name" class="form-control" placeholder="e.g. Bug" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Color</label>
+                    <input type="color" name="color" class="form-control form-control-color" value="#6c757d">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" name="add_category" class="btn btn-primary w-100"><i class="bi bi-plus"></i> Add</button>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 
 <div class="card-panel">
     <div class="card-panel-header">
-        <h5><i class="bi bi-clock-history"></i> Recent Tasks</h5><a href="tasks.php" class="btn btn-outline-primary btn-sm">View All</a>
+        <h5><i class="bi bi-table"></i> All Categories</h5>
     </div>
     <div class="card-panel-body p-0">
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Color</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if ($total === 0): ?>
                     <tr>
-                        <th>Task</th>
-                        <th>Project</th>
-                        <th>Assigned To</th>
-                        <th>Status</th>
+                        <td colspan="4" class="table-empty">No categories</td>
                     </tr>
-                </thead>
-                <tbody>
-                    <?php if (count($recent_tasks) === 0): ?>
+                <?php else: ?>
+                    <?php foreach ($categories as $row): ?>
                         <tr>
-                            <td colspan="4" class="table-empty"><i class="bi bi-inbox"></i> No tasks yet</td>
+                            <td><?= $row['category_id'] ?></td>
+                            <td>
+                                <span style="display:inline-block;width:12px;height:12px;background:<?= htmlspecialchars($row['color']) ?>;border-radius:2px;margin-right:8px;"></span>
+                                <?= htmlspecialchars($row['category_name']) ?>
+                            </td>
+                            <td><?= htmlspecialchars($row['color']) ?></td>
+                            <td>
+                                <form method="POST" action="delete_category.php" onsubmit="return confirm('Delete this category?')" style="display:inline">
+                                    <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
+                                    <input type="hidden" name="id" value="<?= $row['category_id'] ?>">
+                                    <button type="submit" class="btn-icon delete"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </td>
                         </tr>
-                    <?php else: ?>
-                        <?php foreach ($recent_tasks as $row): ?>
-                            <tr>
-                                <td><strong><?= htmlspecialchars($row['task_title']) ?></strong></td>
-                                <td><?= htmlspecialchars($row['project_name'] ?? '—') ?></td>
-                                <td><?= htmlspecialchars($row['assigned_to'] ?? 'Unassigned') ?></td>
-                                <td><span class="badge-status <?= strtolower($row['status']) ?>"><?= htmlspecialchars($row['status']) ?></span></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
     </div>
 </div>
+
 <?php include("includes/footer.php"); ?>
