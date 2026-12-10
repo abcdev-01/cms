@@ -102,6 +102,10 @@ include("includes/header.php");
                         <th>Title</th>
                         <th>Project</th>
                         <th>Category</th>
+                        <!-- NEW: SHOW ASSIGNED TO COLUMN FOR MANAGERS AND IT -->
+                        <?php if ($user_role !== 'Worker'): ?>
+                            <th>Assigned To</th>
+                        <?php endif; ?>
                         <th>Priority</th>
                         <th>Status</th>
                         <th>Due Date</th>
@@ -110,8 +114,9 @@ include("includes/header.php");
                 </thead>
                 <tbody>
                     <?php if ($total === 0): ?>
+                        <!-- Update colspan based on role -->
                         <tr>
-                            <td colspan="<?= $user_role === 'Worker' ? '7' : '8' ?>" class="text-center py-4 text-muted">No tasks found.</td>
+                            <td colspan="<?= $user_role === 'Worker' ? '7' : '9' ?>" class="text-center py-4 text-muted">No tasks found.</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($tasks as $row): ?>
@@ -120,12 +125,24 @@ include("includes/header.php");
                                 <td><strong><?= htmlspecialchars($row['task_title']) ?></strong></td>
                                 <td><?= htmlspecialchars($row['project_name'] ?? '—') ?></td>
                                 <td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:<?= htmlspecialchars($row['color'] ?? '#6c757d') ?>;margin-right:4px;"></span><?= htmlspecialchars($row['category_name'] ?? '—') ?></td>
+
+                                <!-- NEW: DISPLAY THE WORKER'S NAME -->
+                                <?php if ($user_role !== 'Worker'): ?>
+                                    <td>
+                                        <?php if ($row['assigned_name']): ?>
+                                            <i class="bi bi-person-fill" style="color: var(--accent);"></i> <?= htmlspecialchars($row['assigned_name']) ?>
+                                        <?php else: ?>
+                                            <span class="text-muted">Unassigned</span>
+                                        <?php endif; ?>
+                                    </td>
+                                <?php endif; ?>
+
                                 <td><span class="badge <?= strtolower($row['priority']) ?>"><?= htmlspecialchars($row['priority']) ?></span></td>
                                 <td><span class="badge <?= strtolower($row['status']) ?>"><?= htmlspecialchars($row['status']) ?></span></td>
                                 <td><?= $row['due_date'] ? date('d M Y', strtotime($row['due_date'])) : '—' ?></td>
                                 <?php if ($user_role !== 'Worker'): ?>
                                     <td>
-                                        <form method="POST" action="delete-task.php" onsubmit="return confirm('Delete this task?')" style="display:inline">
+                                        <form method="POST" action="delete_task.php" onsubmit="return confirm('Delete this task?')" style="display:inline">
                                             <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
                                             <input type="hidden" name="id" value="<?= $row['task_id'] ?>">
                                             <button type="submit" class="btn-icon"><i class="bi bi-trash"></i></button>
@@ -160,7 +177,7 @@ include("includes/header.php");
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Assign To</label>
+                    <label class="form-label">Assign To (Worker)</label>
                     <select name="assigned_to" class="form-select">
                         <option value="">Unassigned</option><?php foreach ($users as $u): ?><option value="<?= $u['user_id'] ?>"><?= htmlspecialchars($u['full_name']) ?></option><?php endforeach; ?>
                     </select>

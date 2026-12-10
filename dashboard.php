@@ -41,9 +41,21 @@ try {
   // Prepare Chart Data
   $status_labels = [];
   $status_counts = [];
+  $chart_colors = []; // NEW: Dynamic colors array
+
+  // Define the exact colors for your statuses
+  $color_map = [
+    'Pending'     => '#f59e0b', // Warning Orange
+    'In Progress' => '#3b82f6', // Info Blue
+    'Completed'   => '#10b981', // Success Green
+    'Blocked'     => '#ef4444'  // Danger Red
+  ];
+
   while ($row = $chart_data->fetch()) {
     $status_labels[] = $row['status'];
     $status_counts[] = $row['count'];
+    // Assign the mapped color, or gray if it's a new status we don't know
+    $chart_colors[] = $color_map[$row['status']] ?? '#6b7280';
   }
 } catch (PDOException $e) {
   die("Error: " . $e->getMessage());
@@ -64,7 +76,7 @@ include("includes/header.php");
       <a href="projects.php" class="btn-pill"><i class="bi bi-folder-plus"></i> New Project</a>
       <a href="tasks.php" class="btn-pill"><i class="bi bi-plus-square"></i> Add Task</a>
     <?php endif; ?>
-    <a href="task_progress.php" class="btn-pill"><i class="bi bi-arrow-repeat"></i> Update Progress</a>
+    <a href="task-progress.php" class="btn-pill"><i class="bi bi-arrow-repeat"></i> Update Progress</a>
   </div>
 </div>
 
@@ -140,7 +152,7 @@ include("includes/header.php");
         labels: <?= json_encode($status_labels) ?>,
         datasets: [{
           data: <?= json_encode($status_counts) ?>,
-          backgroundColor: ['#f59e0b', '#3b82f6', '#10b981', '#ef4444'],
+          backgroundColor: <?= json_encode($chart_colors) ?>,
           borderWidth: 0,
           hoverOffset: 4
         }]
