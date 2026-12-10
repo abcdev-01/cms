@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Core\Controller;
+use App\Models\Project;
+
+class ProjectController extends Controller
+{
+
+    public function index()
+    {
+        if (!isset($_SESSION['user_id'])) $this->redirect('');
+
+        $user_role = $_SESSION['role'];
+        $projectModel = new Project();
+
+        // Handle Add Project (Only IT/Manager)
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_project']) && $user_role !== 'Worker') {
+            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+                die("CSRF validation failed.");
+            }
+
+            $data = [
+                'name' => trim($_POST['project_name']),
+                'desc' => trim($_POST['description']),
+                'start_date' => !empty($_POST['start_date']) ? $_POST['start_date'] : null,
+                'end_date' => !empty($_POST['end_date']) ? $_POST['end_date'] : null,
+                'created_by' => $_SESSION['user_id']
+            ];
+
+            if ($projectModel->create($data)) {
+                $_SESSION['flash'] = ['type' => 'success', 'message' => 'Project created successfully.'];
+            } else {
+                $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to create project.'];
+            }
+            $this->redirect('projects');
+        }
+
+        $projects = $projectModel->getAll();
+
+        $this->view('projects/index', [
+            'projects' => $projects,
+            'user_role' => $user_role,
+            'page_title' => 'Projects',
+            'active_page' => 'projects',
+            'csrf_token' => $this->getCsrfToken()
+        ]);
+    }
+
+    public function delete($id = null)
+    {
+        if (!isset($_SESSION['user_id']) || $_SESSION['role'] === 'Worker') $this->redirect('projects');
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && $id) {
+            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+                die("CSRF validation failed.");
+            }
+
+            $projectModel = new Project();
+            if ($projectModel->delete((int)$id)) {
+                $_SESSION['flash'] = ['type' => 'success', 'message' => 'Project deleted.'];
+            }
+            $this->redirect('projects');
+        }
+    }
+}

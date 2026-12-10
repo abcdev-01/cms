@@ -19,8 +19,21 @@ $url = isset($_GET['url']) ? rtrim($_GET['url'], '/') : '';
 $url = filter_var($url, FILTER_SANITIZE_URL);
 $url = explode('/', $url);
 
-// Default Controller and Method
-$controllerName = !empty($url[0]) ? ucwords($url[0]) . 'Controller' : 'AuthController';
+// Explicit URL to Controller map (fixes "ProjectsController" vs "ProjectController")
+$urlMap = [
+    'dashboard'     => 'DashboardController',
+    'projects'      => 'ProjectController',
+    'tasks'         => 'TaskController',
+    'categories'    => 'CategoryController',
+    'users'         => 'UserController',
+    'reports'       => 'ReportController',
+    'submit-report' => 'ReportController',
+    'progress'      => 'ProgressController',
+    'auth'          => 'AuthController',
+];
+
+$slug = !empty($url[0]) ? strtolower($url[0]) : 'auth';
+$controllerName = $urlMap[$slug] ?? (ucwords($slug) . 'Controller');
 $methodName = isset($url[1]) && $url[1] !== '' ? $url[1] : 'index';
 $params = array_slice($url, 2);
 
@@ -31,8 +44,8 @@ if (class_exists($controllerClass)) {
     if (method_exists($controller, $methodName)) {
         call_user_func_array([$controller, $methodName], $params);
     } else {
-        die("Method {$methodName} not found in {$controllerName}");
+        die("Method <strong>{$methodName}</strong> not found in <strong>{$controllerName}</strong>.");
     }
 } else {
-    die("Controller {$controllerName} not found.");
+    die("Controller <strong>{$controllerName}</strong> not found. (Slug: <strong>{$slug}</strong>)");
 }

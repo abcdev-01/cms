@@ -1,47 +1,20 @@
 <?php
-require_once "includes/connection.php";
-require_once "includes/functions.php";
-require_role(['IT', 'Manager']);
 
-$current_role = $_SESSION['role'];
-
-// Handle Status Changes (Resolve or Escalate)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && isset($_POST['report_id'])) {
-    verify_csrf($_POST['csrf_token']);
-    $report_id = (int)$_POST['report_id'];
-    $action = $_POST['action'];
-
-    try {
-        if ($action === 'resolve') {
-            $stmt = $pdo->prepare("UPDATE reports SET status = 'Resolved' WHERE report_id = ?");
-            $stmt->execute([$report_id]);
-            set_flash('success', "Report marked as resolved.");
-        } elseif ($action === 'escalate' && $current_role === 'Manager') {
-            $stmt = $pdo->prepare("UPDATE reports SET target_role = 'IT' WHERE report_id = ?");
-            $stmt->execute([$report_id]);
-            set_flash('success', "Report escalated to IT.");
-        }
-    } catch (PDOException $e) {
-        set_flash('danger', "Failed to update report.");
-    }
-    header("Location: reports.php");
-    exit();
-}
-
-// Fetch reports based on role
-if ($current_role === 'IT') {
-    $stmt = $pdo->query("SELECT r.*, u.full_name FROM reports r LEFT JOIN users u ON r.user_id = u.user_id WHERE target_role = 'IT' ORDER BY status ASC, created_at DESC");
-} else {
-    $stmt = $pdo->query("SELECT r.*, u.full_name FROM reports r LEFT JOIN users u ON r.user_id = u.user_id WHERE target_role = 'Manager' ORDER BY status ASC, created_at DESC");
-}
-$reports = $stmt->fetchAll();
-
-$page_title = "Reports & Bugs";
-$active_page = "reports";
-include("includes/header.php");
+/** 
+ * @var array $reports
+ * @var string $user_role
+ * @var string $csrf_token
+ */
+require_once dirname(__DIR__) . '/layout/header.php';
 ?>
 
-<?php display_flash(); ?>
+<?php if (isset($_SESSION['flash'])): ?>
+    <div class='alert alert-<?= $_SESSION['flash']['type'] ?> alert-dismissible fade show' role='alert'>
+        <?= $_SESSION['flash']['message'] ?>
+        <button type='button' class='btn-close' data-bs-dismiss='alert'></button>
+    </div>
+    <?php unset($_SESSION['flash']); ?>
+<?php endif; ?>
 
 <div class="card">
     <div class="card-header">
@@ -62,17 +35,17 @@ include("includes/header.php");
                 <tbody>
                     <?php if (count($reports) === 0): ?>
                         <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">Your inbox is empty.</td>
+                            <td colspan="5" class="text-center py-4 text-muted">Your inbox is empty. 🎉</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($reports as $row): ?>
                             <tr>
-                                <td><strong><?= htmlspecialchars($row['full_name'] ?? 'Unknown') ?></strong></td>
+                                <td><strong><?= htmlspecialchars($row['sender_name'] ?? 'Unknown') ?></strong></td>
                                 <td>
                                     <strong><?= htmlspecialchars($row['subject']) ?></strong><br>
                                     <small class="text-muted"><?= htmlspecialchars($row['message']) ?></small><br>
                                     <?php if (!empty($row['attachment'])): ?>
-                                        <a href="uploads/<?= htmlspecialchars($row['attachment']) ?>" target="_blank" class="badge completed mt-1 text-decoration-none">
+                                        <a href="<?= BASE_URL ?>uploads/<?= htmlspecialchars($row['attachment']) ?>" target="_blank" class="badge completed mt-1 text-decoration-none">
                                             <i class="bi bi-paperclip"></i> View Attachment
                                         </a>
                                     <?php endif; ?>
@@ -83,16 +56,16 @@ include("includes/header.php");
                                 </td>
                                 <td>
                                     <?php if ($row['status'] === 'Open'): ?>
-                                        <form method="POST" style="display:inline;">
-                                            <input type="hidden" name="csrf_token" value="<?= generate_csrf() ?>">
+                                        <form method="POST" action="<?= BASE_URL ?>reports" style="display:inline;">
+                                            <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
                                             <input type="hidden" name="report_id" value="<?= $row['report_id'] ?>">
 
                                             <button type="submit" name="action" value="resolve" class="btn btn-sm btn-primary" title="Mark as Resolved">
                                                 <i class="bi bi-check-circle"></i> Resolve
                                             </button>
 
-                                            <?php if ($current_role === 'Manager'): ?>
-                                                <button type="submit" name="action" value="escalate" class="btn btn-sm btn-outline" title="I can't fix this, send to IT" onclick="return confirm('Escalate this technical issue to IT?')">
+                                            <?php if ($user_role === 'Manager'): ?>
+                                                <button type="submit" name="action" value="escalate" class="btn btn-sm btn-outline" title="Send to IT" onclick="return confirm('Escalate this to IT?')">
                                                     <i class="bi bi-arrow-up-circle"></i> Escalate
                                                 </button>
                                             <?php endif; ?>
@@ -110,4 +83,4 @@ include("includes/header.php");
     </div>
 </div>
 
-<?php include("includes/footer.php"); ?>
+<?php require_once dirname(__DIR__) . '/layout/footer.php'; ?>
