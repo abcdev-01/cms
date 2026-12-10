@@ -1,4 +1,4 @@
--- Active: 1795687376050@@127.0.0.1@5432@cms_db
+-- Active: 1796749479226@@127.0.0.1@5432@cms_db
 -- Create database (if needed)
 -- CREATE DATABASE taskflow_db;
 
@@ -83,3 +83,5 @@ CREATE TABLE reports (
     status VARCHAR(20) DEFAULT 'Open',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE reports ADD COLUMN attachment VARCHAR(255) DEFAULT NULL;

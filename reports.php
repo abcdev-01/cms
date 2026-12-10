@@ -70,7 +70,12 @@ include("includes/header.php");
                                 <td><strong><?= htmlspecialchars($row['full_name'] ?? 'Unknown') ?></strong></td>
                                 <td>
                                     <strong><?= htmlspecialchars($row['subject']) ?></strong><br>
-                                    <small class="text-muted"><?= htmlspecialchars($row['message']) ?></small>
+                                    <small class="text-muted"><?= htmlspecialchars($row['message']) ?></small><br>
+                                    <?php if (!empty($row['attachment'])): ?>
+                                        <a href="uploads/<?= htmlspecialchars($row['attachment']) ?>" target="_blank" class="badge completed mt-1 text-decoration-none">
+                                            <i class="bi bi-paperclip"></i> View Attachment
+                                        </a>
+                                    <?php endif; ?>
                                 </td>
                                 <td><?= date('d M Y', strtotime($row['created_at'])) ?></td>
                                 <td>

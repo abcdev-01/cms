@@ -1,3 +1,6 @@
 includes/config.php
 *.log
 .DS_Store
+
+uploads/*
+!uploads/.gitkeep
