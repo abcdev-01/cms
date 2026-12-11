@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\Project;
+use App\Core\Logger;
 
 class ProjectController extends Controller
 {
@@ -15,7 +16,6 @@ class ProjectController extends Controller
         $user_role = $_SESSION['role'];
         $projectModel = new Project();
 
-        // Handle Add Project (Only IT/Manager)
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_project']) && $user_role !== 'Worker') {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -30,6 +30,7 @@ class ProjectController extends Controller
             ];
 
             if ($projectModel->create($data)) {
+                Logger::log("Created Project", "Project: " . $data['name']);
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Project created successfully.'];
             } else {
                 $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to create project.'];
@@ -59,6 +60,7 @@ class ProjectController extends Controller
 
             $projectModel = new Project();
             if ($projectModel->delete((int)$id)) {
+                Logger::log("Deleted Project", "Project ID: " . $id);
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Project deleted.'];
             }
             $this->redirect('projects');

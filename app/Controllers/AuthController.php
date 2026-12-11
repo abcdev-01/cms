@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\User;
+use App\Core\Logger;
 
 class AuthController extends Controller
 {
@@ -11,7 +12,6 @@ class AuthController extends Controller
     {
         if (isset($_SESSION['user_id'])) $this->redirect('dashboard');
 
-        // Pass the CSRF token to the view
         $this->view('auth/login', [
             'csrf_token' => $this->getCsrfToken()
         ]);
@@ -20,7 +20,6 @@ class AuthController extends Controller
     public function login()
     {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            // Verify CSRF token
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
             }
@@ -36,6 +35,9 @@ class AuthController extends Controller
                 $_SESSION['user_id'] = $user['user_id'];
                 $_SESSION['full_name'] = $user['full_name'];
                 $_SESSION['role'] = $user['role'];
+
+                Logger::log("User Login", "User: " . $user['full_name']);
+
                 $this->redirect('dashboard');
             } else {
                 $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Invalid email or password.'];
@@ -46,6 +48,7 @@ class AuthController extends Controller
 
     public function logout()
     {
+        Logger::log("User Logout", "User: " . ($_SESSION['full_name'] ?? 'Unknown'));
         session_destroy();
         $this->redirect('home');
     }

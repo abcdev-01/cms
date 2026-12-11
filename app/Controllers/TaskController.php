@@ -4,6 +4,9 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\Task;
+use App\Core\Logger;
+use App\Core\Mailer;
+use App\Core\Database;
 
 class TaskController extends Controller
 {
@@ -16,7 +19,6 @@ class TaskController extends Controller
         $userId = $_SESSION['user_id'];
         $taskModel = new Task();
 
-        // Handle Add Task POST
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task']) && $user_role !== 'Worker') {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -35,6 +37,36 @@ class TaskController extends Controller
             ];
 
             if ($taskModel->create($data)) {
+                Logger::log("Created Task", "Task: " . $data['title']);
+
+                // Send Email Notification
+                if (!empty($data['assigned_to'])) {
+                    $db = Database::getInstance();
+                    $stmt = $db->prepare("SELECT full_name, email FROM users WHERE user_id = ?");
+                    $stmt->execute([$data['assigned_to']]);
+                    $worker = $stmt->fetch();
+
+                    if ($worker) {
+                        $emailSubject = "New Task Assigned: " . $data['title'];
+                        $emailBody = "
+                            <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;'>
+                                <h2 style='color: #c2a578;'>TaskFlow</h2>
+                                <p>Hello <strong>{$worker['full_name']}</strong>,</p>
+                                <p>A new task has been assigned to you:</p>
+                                <div style='background: #f4efe8; padding: 16px; border-radius: 8px; margin: 20px 0;'>
+                                    <h3 style='margin: 0;'>{$data['title']}</h3>
+                                    <p style='margin: 8px 0 0 0; color: #666;'>{$data['desc']}</p>
+                                </div>
+                                <p><strong>Priority:</strong> {$data['priority']}</p>
+                                <p><strong>Due Date:</strong> " . ($data['due_date'] ?? 'Not set') . "</p>
+                                <p style='margin-top: 30px;'>
+                                    <a href='" . BASE_URL . "tasks' style='background: #1a1a1a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px;'>View Task</a>
+                                </p>
+                            </div>
+                        ";
+                        Mailer::send($worker['email'], $worker['full_name'], $emailSubject, $emailBody);
+                    }
+                }
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Task created successfully.'];
             } else {
                 $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to create task.'];
@@ -42,10 +74,7 @@ class TaskController extends Controller
             $this->redirect('tasks');
         }
 
-        // Fetch Data
         $tasks = $taskModel->getTasks($user_role, $userId);
-
-        // Dropdowns for Managers/IT
         $projects = ($user_role !== 'Worker') ? $taskModel->getProjects() : [];
         $categories = ($user_role !== 'Worker') ? $taskModel->getCategories() : [];
         $workers = ($user_role !== 'Worker') ? $taskModel->getWorkers() : [];
@@ -72,9 +101,10 @@ class TaskController extends Controller
             }
             $taskModel = new Task();
             if ($taskModel->delete((int)$id)) {
+                Logger::log("Deleted Task", "Task ID: " . $id);
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Task deleted.'];
             }
+            $this->redirect('tasks');
         }
-        $this->redirect('tasks');
     }
 }

@@ -19,6 +19,9 @@ require_once dirname(__DIR__) . '/layout/header.php';
 <div class="card">
     <div class="card-header">
         <h5>Inbox (<?= count($reports) ?>)</h5>
+        <a href="<?= BASE_URL ?>export/reports" class="btn btn-outline btn-sm" title="Export to PDF">
+            <i class="bi bi-file-pdf"></i> Export PDF
+        </a>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
@@ -35,7 +38,7 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 <tbody>
                     <?php if (count($reports) === 0): ?>
                         <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">Your inbox is empty. </td>
+                            <td colspan="5" class="text-center py-4 text-muted">Your inbox is empty.</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($reports as $row): ?>

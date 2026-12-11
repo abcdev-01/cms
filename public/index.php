@@ -1,9 +1,15 @@
 <?php
 session_start();
 
+// Composer Autoloader (For PDF and Email)
+require_once dirname(__DIR__) . '/vendor/autoload.php';
+
+// Simple Autoloader for our MVC classes
 spl_autoload_register(function ($class) {
     $file = dirname(__DIR__) . '/' . str_replace('\\', '/', $class) . '.php';
-    if (file_exists($file)) require_once $file;
+    if (file_exists($file)) {
+        require_once $file;
+    }
 });
 
 require_once dirname(__DIR__) . '/app/Config/config.php';
@@ -15,7 +21,6 @@ $url = isset($_GET['url']) ? rtrim($_GET['url'], '/') : '';
 $url = filter_var($url, FILTER_SANITIZE_URL);
 $url = explode('/', $url);
 
-// The Complete Map
 $urlMap = [
     'dashboard'     => 'DashboardController',
     'projects'      => 'ProjectController',
@@ -25,12 +30,12 @@ $urlMap = [
     'reports'       => 'ReportController',
     'progress'      => 'ProgressController',
     'auth'          => 'AuthController',
-    'page'          => 'PageController',   // ← THIS must exist
+    'page'          => 'PageController',
     'home'          => 'HomeController',
     'logs'          => 'LogController',
+    'export'        => 'ExportController',
 ];
 
-// Default to 'home' if no URL is provided
 $slug = !empty($url[0]) ? strtolower($url[0]) : 'home';
 $controllerName = $urlMap[$slug] ?? (ucwords($slug) . 'Controller');
 $methodName = isset($url[1]) && $url[1] !== '' ? $url[1] : 'index';
@@ -43,8 +48,8 @@ if (class_exists($controllerClass)) {
     if (method_exists($controller, $methodName)) {
         call_user_func_array([$controller, $methodName], $params);
     } else {
-        die("Method <strong>{$methodName}</strong> not found.");
+        die("Method <strong>{$methodName}</strong> not found in <strong>{$controllerName}</strong>.");
     }
 } else {
-    die("Controller <strong>{$controllerName}</strong> not found.");
+    die("Controller <strong>{$controllerName}</strong> not found. (Slug: <strong>{$slug}</strong>)");
 }

@@ -20,7 +20,7 @@ class LogController extends Controller
             FROM activity_logs l 
             LEFT JOIN users u ON l.user_id = u.user_id 
             ORDER BY l.created_at DESC 
-            LIMIT 100
+            LIMIT 200
         ")->fetchAll();
 
         $this->view('logs/index', [

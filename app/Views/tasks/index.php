@@ -22,11 +22,16 @@ require_once dirname(__DIR__) . '/layout/header.php';
 <div class="card">
     <div class="card-header">
         <h5><?= $user_role === 'Worker' ? 'My Assigned Tasks' : 'All Tasks' ?> (<?= count($tasks) ?>)</h5>
-        <?php if ($user_role !== 'Worker'): ?>
-            <button class="btn-add-icon" data-bs-toggle="offcanvas" data-bs-target="#addTaskCanvas" title="Add Task">
-                <i class="bi bi-plus-lg"></i>
-            </button>
-        <?php endif; ?>
+        <div class="d-flex gap-2 align-items-center">
+            <a href="<?= BASE_URL ?>export/tasks" class="btn btn-outline btn-sm" title="Export to PDF">
+                <i class="bi bi-file-pdf"></i> Export PDF
+            </a>
+            <?php if ($user_role !== 'Worker'): ?>
+                <button class="btn-add-icon" data-bs-toggle="offcanvas" data-bs-target="#addTaskCanvas" title="Add Task">
+                    <i class="bi bi-plus-lg"></i>
+                </button>
+            <?php endif; ?>
+        </div>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\Category;
+use App\Core\Logger;
 
 class CategoryController extends Controller
 {
@@ -15,7 +16,6 @@ class CategoryController extends Controller
         $user_role = $_SESSION['role'];
         $categoryModel = new Category();
 
-        // Handle Add Category (Only IT/Manager)
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_category']) && $user_role !== 'Worker') {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -25,6 +25,7 @@ class CategoryController extends Controller
             $color = trim($_POST['color']);
 
             if ($categoryModel->create($name, $color)) {
+                Logger::log("Created Category", "Category: " . $name);
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Category created successfully.'];
             } else {
                 $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to create category.'];
@@ -54,6 +55,7 @@ class CategoryController extends Controller
 
             $categoryModel = new Category();
             if ($categoryModel->delete((int)$id)) {
+                Logger::log("Deleted Category", "Category ID: " . $id);
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Category deleted.'];
             }
             $this->redirect('categories');

@@ -4,21 +4,22 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\Report;
+use App\Core\Logger;
+use App\Core\Mailer;
+use App\Core\Database;
 
 class ReportController extends Controller
 {
 
-    // View Inbox (Manager & IT)
     public function index()
     {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
 
         $user_role = $_SESSION['role'];
-        if ($user_role === 'Worker') $this->redirect('submit-report');
+        if ($user_role === 'Worker') $this->redirect('reports/submit');
 
         $reportModel = new Report();
 
-        // Handle Actions (Resolve / Escalate)
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['report_id'])) {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -29,9 +30,11 @@ class ReportController extends Controller
 
             if ($action === 'resolve') {
                 $reportModel->resolve($reportId);
+                Logger::log("Resolved Ticket", "Report ID: " . $reportId);
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Ticket marked as resolved.'];
             } elseif ($action === 'escalate' && $user_role === 'Manager') {
                 $reportModel->escalate($reportId);
+                Logger::log("Escalated Ticket", "Report ID: " . $reportId);
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Ticket escalated to IT.'];
             }
             $this->redirect('reports');
@@ -48,7 +51,6 @@ class ReportController extends Controller
         ]);
     }
 
-    // Submit Report (Worker)
     public function submit()
     {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
@@ -66,7 +68,6 @@ class ReportController extends Controller
             $message = trim($_POST['message']);
             $attachment = null;
 
-            // Handle File Upload
             if (isset($_FILES['attachment']) && $_FILES['attachment']['error'] === UPLOAD_ERR_OK) {
                 $allowed = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];
                 $filename = $_FILES['attachment']['name'];
@@ -74,7 +75,6 @@ class ReportController extends Controller
 
                 if (in_array($ext, $allowed)) {
                     $new_filename = uniqid('bug_') . '.' . $ext;
-                    // Path relative to public/ folder
                     $upload_dir = dirname(__DIR__, 2) . '/public/uploads/';
 
                     if (!is_dir($upload_dir)) mkdir($upload_dir, 0777, true);
@@ -86,11 +86,36 @@ class ReportController extends Controller
             }
 
             if ($reportModel->submit($userId, $subject, $message, $attachment)) {
+                Logger::log("Submitted Bug Report", "Subject: " . $subject);
+
+                // Email Notification to Manager
+                $db = Database::getInstance();
+                $manager = $db->query("SELECT full_name, email FROM users WHERE role = 'Manager' LIMIT 1")->fetch();
+
+                if ($manager) {
+                    $emailSubject = "New Bug Report: " . $subject;
+                    $emailBody = "
+                        <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;'>
+                            <h2 style='color: #c2a578;'>TaskFlow</h2>
+                            <p>Hello <strong>{$manager['full_name']}</strong>,</p>
+                            <p>A new bug report has been submitted by <strong>{$_SESSION['full_name']}</strong>:</p>
+                            <div style='background: #f4efe8; padding: 16px; border-radius: 8px; margin: 20px 0;'>
+                                <h3 style='margin: 0;'>{$subject}</h3>
+                                <p style='margin: 8px 0 0 0; color: #666;'>{$message}</p>
+                            </div>
+                            <p style='margin-top: 30px;'>
+                                <a href='" . BASE_URL . "reports' style='background: #1a1a1a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px;'>View Inbox</a>
+                            </p>
+                        </div>
+                    ";
+                    Mailer::send($manager['email'], $manager['full_name'], $emailSubject, $emailBody);
+                }
+
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Report submitted successfully.'];
             } else {
                 $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to submit report.'];
             }
-            $this->redirect('submit-report');
+            $this->redirect('reports/submit');
         }
 
         $my_reports = $reportModel->getMyReports($userId);

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\User;
+use App\Core\Logger;
 
 class UserController extends Controller
 {
@@ -13,15 +14,10 @@ class UserController extends Controller
         if (!isset($_SESSION['user_id'])) $this->redirect('');
 
         $user_role = $_SESSION['role'];
-
-        // Only IT and Manager can access Users page
-        if ($user_role !== 'IT' && $user_role !== 'Manager') {
-            $this->redirect('dashboard');
-        }
+        if ($user_role !== 'IT' && $user_role !== 'Manager') $this->redirect('dashboard');
 
         $userModel = new User();
 
-        // Handle Add User
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_user'])) {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -29,7 +25,6 @@ class UserController extends Controller
 
             $new_role = $_POST['role'];
 
-            // Security: Managers can ONLY create Workers
             if ($user_role === 'Manager' && $new_role !== 'Worker') {
                 $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Security violation: Managers can only add Workers.'];
             } else {
@@ -41,6 +36,7 @@ class UserController extends Controller
                 ];
 
                 if ($userModel->createUser($data)) {
+                    Logger::log("Created User", "Name: {$data['full_name']}, Role: {$data['role']}");
                     $_SESSION['flash'] = ['type' => 'success', 'message' => 'User <strong>' . htmlspecialchars($data['full_name']) . '</strong> added successfully.'];
                 } else {
                     $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Error: Email is already in use.'];
