@@ -4,11 +4,11 @@
                 <div class="footer-content">
                     <p>&copy; <?= date('Y') ?> TaskFlow. All rights reserved.</p>
                     <div class="footer-links">
-                        <a href="<?= BASE_URL ?>privacy">Privacy Policy</a>
+                        <a href="<?= BASE_URL ?>page/privacy">Privacy Policy</a>
                         <span class="divider">•</span>
-                        <a href="<?= BASE_URL ?>terms">Terms of Service</a>
+                        <a href="<?= BASE_URL ?>page/terms">Terms of Service</a>
                         <span class="divider">•</span>
-                        <a href="<?= BASE_URL ?>support">Support</a>
+                        <a href="<?= BASE_URL ?>page/support">Support</a>
                     </div>
                 </div>
             </footer>

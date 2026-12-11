@@ -85,3 +85,11 @@ CREATE TABLE reports (
 );
 
 ALTER TABLE reports ADD COLUMN attachment VARCHAR(255) DEFAULT NULL;
+
+CREATE TABLE activity_logs (
+    log_id SERIAL PRIMARY KEY,
+    user_id INT REFERENCES users (user_id) ON DELETE SET NULL,
+    action VARCHAR(255) NOT NULL,
+    details TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

@@ -35,7 +35,7 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 <tbody>
                     <?php if (count($reports) === 0): ?>
                         <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">Your inbox is empty. 🎉</td>
+                            <td colspan="5" class="text-center py-4 text-muted">Your inbox is empty. </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($reports as $row): ?>
