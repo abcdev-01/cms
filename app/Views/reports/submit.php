@@ -17,7 +17,6 @@ require_once dirname(__DIR__) . '/layout/header.php';
 <?php endif; ?>
 
 <div class="dashboard-grid">
-    <!-- Left: Submit Form -->
     <div class="card">
         <div class="card-header">
             <h5>Submit New Report</h5>
@@ -27,7 +26,8 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 Use this form to report a bug, request a feature, or contact management.
                 Your report will go directly to your Manager.
             </p>
-            <form method="POST" action="<?= BASE_URL ?>submit-report" enctype="multipart/form-data">
+            <!-- Form action has ?v= for cache busting -->
+            <form method="POST" action="<?= BASE_URL ?>reports/submit?v=<?= time() ?>" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
 
                 <div class="mb-3">
@@ -51,7 +51,6 @@ require_once dirname(__DIR__) . '/layout/header.php';
         </div>
     </div>
 
-    <!-- Right: My Reports -->
     <div class="card">
         <div class="card-header">
             <h5>My Reports</h5>

@@ -34,13 +34,27 @@ $urlMap = [
     'home'          => 'HomeController',
     'logs'          => 'LogController',
     'export'        => 'ExportController',
+    'submit-report' => 'ReportController',   // <-- ADDED
+];
+
+// Special method mappings for URLs without a second segment
+$defaultMethods = [
+    'submit-report' => 'submit',   // <-- ADDED: makes submit-report call submit()
 ];
 
 $slug = !empty($url[0]) ? strtolower($url[0]) : 'home';
 $controllerName = $urlMap[$slug] ?? (ucwords($slug) . 'Controller');
-$methodName = isset($url[1]) && $url[1] !== '' ? $url[1] : 'index';
-$params = array_slice($url, 2);
 
+// Determine method: explicit URL segment → default method → 'index'
+if (isset($url[1]) && $url[1] !== '') {
+    $methodName = $url[1];
+} elseif (isset($defaultMethods[$slug])) {
+    $methodName = $defaultMethods[$slug];
+} else {
+    $methodName = 'index';
+}
+
+$params = array_slice($url, 2);
 $controllerClass = "App\\Controllers\\" . $controllerName;
 
 if (class_exists($controllerClass)) {
