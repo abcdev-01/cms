@@ -1,11 +1,11 @@
-# Environment & Secrets
+# Environment & Secrets (NEVER commit these)
 app/Config/config.php
 app/Config/MailConfig.php
 
 # Composer
 vendor/
 
-# Uploaded files
+# Uploaded files (keep folder, ignore contents)
 public/uploads/*
 !public/uploads/.gitkeep
 
@@ -20,8 +20,6 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Old procedural files (should be deleted)
+# Old procedural files (if any remain in root)
+includes/
 /includes/
-/*.php
-!/public/*.php
-/app/*.php
