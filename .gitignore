@@ -1,6 +1,27 @@
-includes/config.php
-*.log
-.DS_Store
+# Environment & Secrets
+app/Config/config.php
+app/Config/MailConfig.php
 
-uploads/*
-!uploads/.gitkeep
+# Composer
+vendor/
+
+# Uploaded files
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Old procedural files (should be deleted)
+/includes/
+/*.php
+!/public/*.php
+/app/*.php

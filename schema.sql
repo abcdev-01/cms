@@ -93,3 +93,15 @@ CREATE TABLE activity_logs (
     details TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+-- Check if activity_logs table exists
+SELECT table_name
+FROM information_schema.tables
+WHERE
+    table_name = 'activity_logs';
+
+-- Check if reports has attachment column
+SELECT column_name
+FROM information_schema.columns
+WHERE
+    table_name = 'reports'
+    AND column_name = 'attachment';
