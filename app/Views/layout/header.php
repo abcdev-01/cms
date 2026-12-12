@@ -4,11 +4,15 @@ use App\Core\Database;
 
 $notif_count = 0;
 $notifications = [];
+$reports_count = 0;
+$report_notifications = [];
 $user_role = $_SESSION['role'] ?? 'Guest';
 $is_logged_in = isset($_SESSION['user_id']);
 
 try {
     $db = Database::getInstance();
+
+    // === TASK NOTIFICATIONS ===
     if ($user_role === 'Worker') {
         $stmt = $db->prepare("SELECT COUNT(*) FROM tasks WHERE assigned_to = ? AND (status = 'Pending' OR status = 'In Progress')");
         $stmt->execute([$_SESSION['user_id'] ?? 0]);
@@ -22,8 +26,32 @@ try {
         $notif_stmt = $db->query("SELECT task_id, task_title FROM tasks WHERE status = 'Pending' OR status = 'In Progress' ORDER BY created_at DESC LIMIT 5");
         $notifications = $notif_stmt->fetchAll();
     }
+
+    // === REPORT NOTIFICATIONS (More forgiving query) ===
+    if ($user_role === 'Manager' || $user_role === 'IT') {
+        // Count any report that ISN'T resolved (handles null, 'open', 'Open', etc.)
+        $stmt = $db->prepare("
+            SELECT COUNT(*) FROM reports 
+            WHERE LOWER(target_role) = LOWER(?) 
+              AND (status IS NULL OR LOWER(status) != 'resolved')
+        ");
+        $stmt->execute([$user_role]);
+        $reports_count = (int) $stmt->fetchColumn();
+
+        $stmt = $db->prepare("
+            SELECT report_id, subject FROM reports 
+            WHERE LOWER(target_role) = LOWER(?) 
+              AND (status IS NULL OR LOWER(status) != 'resolved')
+            ORDER BY created_at DESC LIMIT 5
+        ");
+        $stmt->execute([$user_role]);
+        $report_notifications = $stmt->fetchAll();
+    }
 } catch (PDOException $e) {
+    error_log("Header Notification Error: " . $e->getMessage());
 }
+
+$total_badge = $notif_count + $reports_count;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -68,8 +96,12 @@ try {
                         <a href="<?= BASE_URL ?>users" class="nav-item <?= ($active_page ?? '') === 'users' ? 'active' : '' ?>">
                             <i class="bi bi-people"></i> Manage Users
                         </a>
-                        <a href="<?= BASE_URL ?>reports" class="nav-item <?= ($active_page ?? '') === 'reports' ? 'active' : '' ?>">
-                            <i class="bi bi-exclamation-triangle"></i> Reports & Bugs
+                        <a href="<?= BASE_URL ?>reports" class="nav-item <?= ($active_page ?? '') === 'reports' ? 'active' : '' ?>" style="display: flex; align-items: center;">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <span>Reports &amp; Bugs</span>
+                            <?php if ($reports_count > 0): ?>
+                                <span class="badge blocked ms-auto" style="font-size: 0.65rem; padding: 2px 8px;"><?= $reports_count ?></span>
+                            <?php endif; ?>
                         </a>
                         <?php if ($user_role === 'IT'): ?>
                             <a href="<?= BASE_URL ?>logs" class="nav-item <?= ($active_page ?? '') === 'logs' ? 'active' : '' ?>">
@@ -141,18 +173,51 @@ try {
                         <div class="dropdown">
                             <button class="nav-icon-btn" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="bi bi-bell"></i>
-                                <?php if ($notif_count > 0): ?>
-                                    <span class="notification-badge"><?= $notif_count ?></span>
+                                <?php if ($total_badge > 0): ?>
+                                    <span class="notification-badge"><?= $total_badge ?></span>
                                 <?php endif; ?>
                             </button>
-                            <ul class="dropdown-menu dropdown-menu-end notification-dropdown">
-                                <li class="dropdown-header">Pending Tasks (<?= $notif_count ?>)</li>
-                                <?php if (count($notifications) === 0): ?>
-                                    <li><a class="dropdown-item text-muted text-center py-3" href="#">No pending tasks.</a></li>
-                                <?php else: ?>
+                            <ul class="dropdown-menu dropdown-menu-end notification-dropdown" style="min-width: 320px;">
+
+                                <?php if ($notif_count > 0): ?>
+                                    <li class="dropdown-header">
+                                        <i class="bi bi-check2-square me-1"></i> Pending Tasks (<?= $notif_count ?>)
+                                    </li>
                                     <?php foreach ($notifications as $notif): ?>
-                                        <li><a class="dropdown-item" href="<?= BASE_URL ?>tasks"><i class="bi bi-circle-fill text-warning me-2" style="font-size: 0.5rem;"></i> <?= htmlspecialchars($notif['task_title']) ?></a></li>
+                                        <li>
+                                            <a class="dropdown-item" href="<?= BASE_URL ?>tasks">
+                                                <i class="bi bi-circle-fill text-warning me-2" style="font-size: 0.5rem;"></i>
+                                                <?= htmlspecialchars($notif['task_title']) ?>
+                                            </a>
+                                        </li>
                                     <?php endforeach; ?>
+                                <?php endif; ?>
+
+                                <?php if (($user_role === 'Manager' || $user_role === 'IT') && $reports_count > 0): ?>
+                                    <?php if ($notif_count > 0): ?><li>
+                                            <hr class="dropdown-divider my-1">
+                                        </li><?php endif; ?>
+                                    <li class="dropdown-header">
+                                        <i class="bi bi-exclamation-triangle me-1 text-danger"></i> Open Reports (<?= $reports_count ?>)
+                                    </li>
+                                    <?php foreach ($report_notifications as $report): ?>
+                                        <li>
+                                            <a class="dropdown-item" href="<?= BASE_URL ?>reports" style="white-space: normal;">
+                                                <i class="bi bi-bug-fill text-danger me-2" style="font-size: 0.6rem;"></i>
+                                                <?= htmlspecialchars($report['subject']) ?>
+                                            </a>
+                                        </li>
+                                    <?php endforeach; ?>
+                                    <li>
+                                        <a class="dropdown-item text-center fw-bold" href="<?= BASE_URL ?>reports" style="color: var(--accent); font-size: 0.85rem;">
+                                            View All Reports →
+                                        </a>
+                                    </li>
+                                <?php endif; ?>
+
+                                <?php if ($total_badge === 0): ?>
+                                    <li class="dropdown-header">Notifications</li>
+                                    <li><a class="dropdown-item text-muted text-center py-3" href="#">You're all caught up! ✓</a></li>
                                 <?php endif; ?>
                             </ul>
                         </div>
