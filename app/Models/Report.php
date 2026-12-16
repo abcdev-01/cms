@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Model;
+use PDO;
 
 class Report extends Model
 {
@@ -48,5 +49,34 @@ class Report extends Model
     {
         $stmt = $this->db->prepare("UPDATE reports SET target_role = 'IT' WHERE report_id = ?");
         return $stmt->execute([$id]);
+    }
+    // ADD: total count for inbox pagination
+    public function getInboxCount(string $role): int
+    {
+        $stmt = $this->db->prepare("
+            SELECT COUNT(*) FROM reports
+            WHERE LOWER(target_role) = LOWER(:role)
+        ");
+        $stmt->bindValue(':role', $role);
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
+    // ADD: paginated inbox
+    public function getInboxPaginated(string $role, int $limit, int $offset): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT r.*, u.full_name AS sender_name
+            FROM reports r
+            LEFT JOIN users u ON r.user_id = u.user_id
+            WHERE LOWER(r.target_role) = LOWER(:role)
+            ORDER BY r.status ASC, r.created_at DESC
+            LIMIT :limit OFFSET :offset
+        ");
+        $stmt->bindValue(':role', $role);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 }

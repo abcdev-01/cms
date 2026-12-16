@@ -2,6 +2,10 @@
 
 /** 
  * @var array $tasks
+ * @var int $total
+ * @var int $page
+ * @var int $totalPages
+ * @var int $perPage
  * @var array $projects
  * @var array $categories
  * @var array $workers
@@ -21,7 +25,12 @@ require_once dirname(__DIR__) . '/layout/header.php';
 
 <div class="card">
     <div class="card-header">
-        <h5><?= $user_role === 'Worker' ? 'My Assigned Tasks' : 'All Tasks' ?> (<?= count($tasks) ?>)</h5>
+        <h5>
+            <?= $user_role === 'Worker' ? 'My Assigned Tasks' : 'All Tasks' ?>
+            <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">
+                (<?= $total ?> total)
+            </span>
+        </h5>
         <div class="d-flex gap-2 align-items-center">
             <a href="<?= BASE_URL ?>export/tasks" class="btn btn-outline btn-sm" title="Export to PDF">
                 <i class="bi bi-file-pdf"></i> Export PDF
@@ -90,6 +99,17 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 </tbody>
             </table>
         </div>
+
+        <!-- PAGINATION -->
+        <?php
+        $prefix = '';
+        if (!empty($_GET)) {
+            $q = $_GET;
+            unset($q['page']);
+            if (!empty($q)) $prefix = http_build_query($q) . '&';
+        }
+        require dirname(__DIR__) . '/layout/pagination.php';
+        ?>
     </div>
 </div>
 

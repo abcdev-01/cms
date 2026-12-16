@@ -19,6 +19,7 @@ class TaskController extends Controller
         $userId = $_SESSION['user_id'];
         $taskModel = new Task();
 
+        // Handle Add Task POST
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task']) && $user_role !== 'Worker') {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -39,7 +40,6 @@ class TaskController extends Controller
             if ($taskModel->create($data)) {
                 Logger::log("Created Task", "Task: " . $data['title']);
 
-                // Send Email Notification
                 if (!empty($data['assigned_to'])) {
                     $db = Database::getInstance();
                     $stmt = $db->prepare("SELECT full_name, email FROM users WHERE user_id = ?");
@@ -74,13 +74,26 @@ class TaskController extends Controller
             $this->redirect('tasks');
         }
 
-        $tasks = $taskModel->getTasks($user_role, $userId);
+        // === PAGINATION ===
+        $perPage = 15;
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $total = $taskModel->getTaskCount($user_role, $userId);
+        $totalPages = max(1, (int)ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $tasks = $taskModel->getTasksPaginated($user_role, $userId, $perPage, $offset);
+
         $projects = ($user_role !== 'Worker') ? $taskModel->getProjects() : [];
         $categories = ($user_role !== 'Worker') ? $taskModel->getCategories() : [];
         $workers = ($user_role !== 'Worker') ? $taskModel->getWorkers() : [];
 
         $this->view('tasks/index', [
             'tasks' => $tasks,
+            'total' => $total,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'perPage' => $perPage,
             'projects' => $projects,
             'categories' => $categories,
             'workers' => $workers,

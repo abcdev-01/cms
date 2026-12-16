@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Model;
+use PDO;
 
 class User extends Model
 {
@@ -75,5 +76,40 @@ class User extends Model
     {
         $stmt = $this->db->prepare("UPDATE users SET theme = ? WHERE user_id = ?");
         return $stmt->execute([$theme, $userId]);
+    }
+    // ADD: total count for role-scoped pagination
+    public function getCountForRole(string $role): int
+    {
+        if ($role === 'IT') {
+            return (int) $this->db->query("SELECT COUNT(*) FROM users")->fetchColumn();
+        }
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM users WHERE role = 'Worker'");
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
+    // ADD: paginated fetch (role-scoped)
+    public function getPaginated(string $role, int $limit, int $offset): array
+    {
+        if ($role === 'IT') {
+            $stmt = $this->db->prepare("
+                SELECT user_id, full_name, email, role, created_at
+                FROM users
+                ORDER BY user_id DESC
+                LIMIT :limit OFFSET :offset
+            ");
+        } else {
+            $stmt = $this->db->prepare("
+                SELECT user_id, full_name, email, role, created_at
+                FROM users
+                WHERE role = 'Worker'
+                ORDER BY user_id DESC
+                LIMIT :limit OFFSET :offset
+            ");
+        }
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 }

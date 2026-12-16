@@ -1,7 +1,10 @@
 <?php
 
-/** 
+/**
  * @var array $users
+ * @var int $total
+ * @var int $page
+ * @var int $totalPages
  * @var string $user_role
  * @var string $csrf_token
  */
@@ -18,7 +21,10 @@ require_once dirname(__DIR__) . '/layout/header.php';
 
 <div class="card">
     <div class="card-header">
-        <h5>System Users (<?= count($users) ?>)</h5>
+        <h5>
+            System Users
+            <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span>
+        </h5>
         <button class="btn-add-icon" data-bs-toggle="offcanvas" data-bs-target="#addUserCanvas" title="Add User">
             <i class="bi bi-plus-lg"></i>
         </button>
@@ -62,6 +68,11 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 </tbody>
             </table>
         </div>
+
+        <?php
+        $prefix = '';
+        require dirname(__DIR__) . '/layout/pagination.php';
+        ?>
     </div>
 </div>
 

@@ -3,147 +3,78 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
-use App\Models\User;
+use App\Models\Project;
 use App\Core\Logger;
 
-class ProfileController extends Controller
+class ProjectController extends Controller
 {
 
     public function index()
     {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
 
-        $userModel = new User();
-        $user = $userModel->findById($_SESSION['user_id']);
+        $user_role = $_SESSION['role'];
+        $projectModel = new Project();
 
-        $this->view('profile/index', [
-            'user' => $user,
-            'page_title' => 'My Profile',
-            'active_page' => 'profile',
+        // Handle Add Project
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_project']) && $user_role !== 'Worker') {
+            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+                die("CSRF validation failed.");
+            }
+
+            $data = [
+                'name' => trim($_POST['project_name']),
+                'desc' => trim($_POST['description']),
+                'start_date' => !empty($_POST['start_date']) ? $_POST['start_date'] : null,
+                'end_date' => !empty($_POST['end_date']) ? $_POST['end_date'] : null,
+                'created_by' => $_SESSION['user_id']
+            ];
+
+            if ($projectModel->create($data)) {
+                Logger::log("Created Project", "Project: " . $data['name']);
+                $_SESSION['flash'] = ['type' => 'success', 'message' => 'Project created successfully.'];
+            } else {
+                $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to create project.'];
+            }
+            $this->redirect('projects');
+        }
+
+        // PAGINATION
+        $perPage = 15;
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $total = $projectModel->getCount();
+        $totalPages = max(1, (int)ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $projects = $projectModel->getPaginated($perPage, $offset);
+
+        $this->view('projects/index', [
+            'projects' => $projects,
+            'total' => $total,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'user_role' => $user_role,
+            'page_title' => 'Projects',
+            'active_page' => 'projects',
             'csrf_token' => $this->getCsrfToken()
         ]);
     }
 
-    public function updatePassword()
+    public function delete($id = null)
     {
-        if (!isset($_SESSION['user_id'])) $this->redirect('');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('profile');
-        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
-            die("CSRF validation failed.");
-        }
+        if (!isset($_SESSION['user_id']) || $_SESSION['role'] === 'Worker') $this->redirect('projects');
 
-        $current = $_POST['current_password'] ?? '';
-        $new     = $_POST['new_password'] ?? '';
-        $confirm = $_POST['confirm_password'] ?? '';
-
-        $userModel = new User();
-        $user = $userModel->findById($_SESSION['user_id']);
-
-        if (!$user || !password_verify($current, $user['password'])) {
-            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Current password is incorrect.'];
-            $this->redirect('profile');
-        }
-
-        if ($new !== $confirm) {
-            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'New passwords do not match.'];
-            $this->redirect('profile');
-        }
-
-        if (strlen($new) < 6) {
-            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Password must be at least 6 characters.'];
-            $this->redirect('profile');
-        }
-
-        if ($userModel->updatePassword($_SESSION['user_id'], $new)) {
-            Logger::log("Changed Password", "User: " . $_SESSION['full_name']);
-            $_SESSION['flash'] = ['type' => 'success', 'message' => 'Password changed successfully.'];
-        } else {
-            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to change password.'];
-        }
-        $this->redirect('profile');
-    }
-
-    public function updateAvatar()
-    {
-        if (!isset($_SESSION['user_id'])) $this->redirect('');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('profile');
-        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
-            die("CSRF validation failed.");
-        }
-
-        if (!isset($_FILES['avatar']) || $_FILES['avatar']['error'] !== UPLOAD_ERR_OK) {
-            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Please select a file.'];
-            $this->redirect('profile');
-        }
-
-        // Check file size (5MB max)
-        if ($_FILES['avatar']['size'] > 5 * 1024 * 1024) {
-            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'File too large. Max 5MB.'];
-            $this->redirect('profile');
-        }
-
-        $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-        $filename = $_FILES['avatar']['name'];
-        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-
-        if (!in_array($ext, $allowed)) {
-            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Invalid file type. Allowed: JPG, PNG, GIF, WEBP.'];
-            $this->redirect('profile');
-        }
-
-        $upload_dir = dirname(__DIR__, 2) . '/public/uploads/avatars/';
-        if (!is_dir($upload_dir)) mkdir($upload_dir, 0777, true);
-
-        $new_filename = 'avatar_' . $_SESSION['user_id'] . '_' . time() . '.' . $ext;
-        $target = $upload_dir . $new_filename;
-
-        // Get old avatar to delete it
-        $userModel = new User();
-        $user = $userModel->findById($_SESSION['user_id']);
-
-        if (move_uploaded_file($_FILES['avatar']['tmp_name'], $target)) {
-            // Delete old avatar file
-            if (!empty($user['avatar'])) {
-                $old_file = $upload_dir . $user['avatar'];
-                if (file_exists($old_file)) unlink($old_file);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && $id) {
+            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+                die("CSRF validation failed.");
             }
-
-            if ($userModel->updateAvatar($_SESSION['user_id'], $new_filename)) {
-                Logger::log("Updated Avatar", "");
-                $_SESSION['flash'] = ['type' => 'success', 'message' => 'Profile picture updated successfully.'];
-            } else {
-                $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to update avatar in database.'];
+            $projectModel = new Project();
+            if ($projectModel->delete((int)$id)) {
+                Logger::log("Deleted Project", "Project ID: " . $id);
+                $_SESSION['flash'] = ['type' => 'success', 'message' => 'Project deleted.'];
             }
-        } else {
-            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to upload file.'];
+            $this->redirect('projects');
         }
-        $this->redirect('profile');
-    }
-    public function updateTheme(): void
-    {
-        if (!isset($_SESSION['user_id'])) {
-            http_response_code(403);
-            exit('Unauthorized');
-        }
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            http_response_code(405);
-            exit('Method not allowed');
-        }
-        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
-            http_response_code(403);
-            exit('CSRF failed');
-        }
-
-        $theme = $_POST['theme'] ?? 'light';
-        if (!in_array($theme, ['light', 'dark'], true)) {
-            $theme = 'light';
-        }
-
-        $userModel = new User();
-        $userModel->updateTheme($_SESSION['user_id'], $theme);
-
-        http_response_code(200);
-        echo 'OK';
-        exit;
     }
 }

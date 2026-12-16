@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Model;
+use PDO;
 
 class Task extends Model
 {
@@ -47,14 +48,50 @@ class Task extends Model
         return $data;
     }
 
-    public function getTasks(string $role, int $userId): array
+    // === PAGINATED FETCH ===
+    public function getTasksPaginated(string $role, int $userId, int $limit, int $offset): array
     {
         if ($role === 'Worker') {
-            $stmt = $this->db->prepare("SELECT t.*, p.project_name, c.category_name, c.color, u.full_name AS assigned_name FROM tasks t LEFT JOIN projects p ON t.project_id = p.project_id LEFT JOIN categories c ON t.category_id = c.category_id LEFT JOIN users u ON t.assigned_to = u.user_id WHERE t.assigned_to = ? ORDER BY t.task_id DESC");
-            $stmt->execute([$userId]);
+            $stmt = $this->db->prepare("
+                SELECT t.*, p.project_name, c.category_name, c.color, u.full_name AS assigned_name
+                FROM tasks t
+                LEFT JOIN projects p ON t.project_id = p.project_id
+                LEFT JOIN categories c ON t.category_id = c.category_id
+                LEFT JOIN users u ON t.assigned_to = u.user_id
+                WHERE t.assigned_to = ?
+                ORDER BY t.task_id DESC
+                LIMIT :limit OFFSET :offset
+            ");
+            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+            $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+            $stmt->execute();
             return $stmt->fetchAll();
         } else {
-            return $this->db->query("SELECT t.*, p.project_name, c.category_name, c.color, u.full_name AS assigned_name FROM tasks t LEFT JOIN projects p ON t.project_id = p.project_id LEFT JOIN categories c ON t.category_id = c.category_id LEFT JOIN users u ON t.assigned_to = u.user_id ORDER BY t.task_id DESC")->fetchAll();
+            $stmt = $this->db->prepare("
+                SELECT t.*, p.project_name, c.category_name, c.color, u.full_name AS assigned_name
+                FROM tasks t
+                LEFT JOIN projects p ON t.project_id = p.project_id
+                LEFT JOIN categories c ON t.category_id = c.category_id
+                LEFT JOIN users u ON t.assigned_to = u.user_id
+                ORDER BY t.task_id DESC
+                LIMIT :limit OFFSET :offset
+            ");
+            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+            $stmt->execute();
+            return $stmt->fetchAll();
+        }
+    }
+
+    public function getTaskCount(string $role, int $userId): int
+    {
+        if ($role === 'Worker') {
+            $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks WHERE assigned_to = ?");
+            $stmt->execute([$userId]);
+            return (int) $stmt->fetchColumn();
+        } else {
+            return (int) $this->db->query("SELECT COUNT(*) FROM tasks")->fetchColumn();
         }
     }
 

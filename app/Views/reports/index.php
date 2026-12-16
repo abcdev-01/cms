@@ -1,7 +1,10 @@
 <?php
 
-/** 
+/**
  * @var array $reports
+ * @var int $total
+ * @var int $page
+ * @var int $totalPages
  * @var string $user_role
  * @var string $csrf_token
  */
@@ -18,7 +21,10 @@ require_once dirname(__DIR__) . '/layout/header.php';
 
 <div class="card">
     <div class="card-header">
-        <h5>Inbox (<?= count($reports) ?>)</h5>
+        <h5>
+            Inbox
+            <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span>
+        </h5>
         <a href="<?= BASE_URL ?>export/reports" class="btn btn-outline btn-sm" title="Export to PDF">
             <i class="bi bi-file-pdf"></i> Export PDF
         </a>
@@ -83,6 +89,11 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 </tbody>
             </table>
         </div>
+
+        <?php
+        $prefix = '';
+        require dirname(__DIR__) . '/layout/pagination.php';
+        ?>
     </div>
 </div>
 

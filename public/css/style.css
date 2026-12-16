@@ -788,3 +788,73 @@ a { text-decoration: none; color: inherit; }
         width: 100% !important;
     }
 }
+
+/* ==========================================================================
+   12. PAGINATION
+   ========================================================================== */
+.pagination-wrapper {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.pagination {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.page-item .page-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--bg-body);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: 0.2s;
+  min-width: 36px;
+  text-align: center;
+  justify-content: center;
+}
+
+.page-item .page-link:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.page-item.active .page-link {
+  background: var(--accent);
+  color: #1a1a1a;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.page-item.disabled .page-link {
+  opacity: 0.4;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+/* Dark mode */
+[data-theme="dark"] .page-item .page-link {
+  background: var(--bg-surface);
+}
+[data-theme="dark"] .page-item .page-link:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+[data-theme="dark"] .page-item.active .page-link {
+  background: var(--accent);
+  color: #1a1a1a;
+  border-color: var(--accent);
+}
