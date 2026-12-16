@@ -1,4 +1,9 @@
 <?php
+
+/**
+ * @var int $page        Current page number (1-indexed)
+ * @var int $totalPages  Total number of pages
+ */
 if (!isset($totalPages) || $totalPages <= 1) return;
 
 $prefix = '';

@@ -5,6 +5,7 @@
  * @var int $total
  * @var int $page
  * @var int $totalPages
+ * @var string $search
  * @var string $user_role
  * @var string $csrf_token
  */
@@ -17,6 +18,13 @@ require_once dirname(__DIR__) . '/layout/header.php';
         <button type='button' class='btn-close' data-bs-dismiss='alert'></button>
     </div>
     <?php unset($_SESSION['flash']); ?>
+<?php endif; ?>
+
+<?php if (!empty($search)): ?>
+    <div class="alert" style="background: var(--accent-light); border: 1px solid var(--accent); color: var(--accent); display: flex; justify-content: space-between; align-items: center;">
+        <span><i class="bi bi-search"></i> Search results for "<strong><?= htmlspecialchars($search) ?></strong>" — <?= $total ?> report<?= $total !== 1 ? 's' : '' ?> found</span>
+        <a href="<?= BASE_URL ?>reports" class="btn btn-sm btn-outline">Clear</a>
+    </div>
 <?php endif; ?>
 
 <div class="card">
@@ -44,7 +52,9 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 <tbody>
                     <?php if (count($reports) === 0): ?>
                         <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">Your inbox is empty.</td>
+                            <td colspan="5" class="text-center py-4 text-muted">
+                                <?= !empty($search) ? 'No reports match your search.' : 'Your inbox is empty.' ?>
+                            </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($reports as $row): ?>
@@ -90,10 +100,7 @@ require_once dirname(__DIR__) . '/layout/header.php';
             </table>
         </div>
 
-        <?php
-        $prefix = '';
-        require dirname(__DIR__) . '/layout/pagination.php';
-        ?>
+        <?php require dirname(__DIR__) . '/layout/pagination.php'; ?>
     </div>
 </div>
 

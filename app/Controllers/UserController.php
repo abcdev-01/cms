@@ -18,7 +18,6 @@ class UserController extends Controller
 
         $userModel = new User();
 
-        // Handle Add User
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_user'])) {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -53,13 +52,15 @@ class UserController extends Controller
         $totalPages = max(1, (int)ceil($total / $perPage));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
+
         $users = $userModel->getPaginated($user_role, $perPage, $offset, $search);
+
         $this->view('users/index', [
             'users' => $users,
             'total' => $total,
             'page' => $page,
-            'search' => $search,
             'totalPages' => $totalPages,
+            'search' => $search,
             'user_role' => $user_role,
             'page_title' => 'Manage Users',
             'active_page' => 'users',

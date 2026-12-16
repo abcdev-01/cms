@@ -5,6 +5,7 @@
  * @var int $total
  * @var int $page
  * @var int $totalPages
+ * @var string $search
  * @var string $user_role
  * @var string $csrf_token
  */
@@ -17,6 +18,13 @@ require_once dirname(__DIR__) . '/layout/header.php';
         <button type='button' class='btn-close' data-bs-dismiss='alert'></button>
     </div>
     <?php unset($_SESSION['flash']); ?>
+<?php endif; ?>
+
+<?php if (!empty($search)): ?>
+    <div class="alert" style="background: var(--accent-light); border: 1px solid var(--accent); color: var(--accent); display: flex; justify-content: space-between; align-items: center;">
+        <span><i class="bi bi-search"></i> Search results for "<strong><?= htmlspecialchars($search) ?></strong>" — <?= $total ?> project<?= $total !== 1 ? 's' : '' ?> found</span>
+        <a href="<?= BASE_URL ?>projects" class="btn btn-sm btn-outline">Clear</a>
+    </div>
 <?php endif; ?>
 
 <div class="card">
@@ -48,7 +56,9 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 <tbody>
                     <?php if (count($projects) === 0): ?>
                         <tr>
-                            <td colspan="<?= $user_role === 'Worker' ? '6' : '7' ?>" class="text-center py-4 text-muted">No projects found.</td>
+                            <td colspan="<?= $user_role === 'Worker' ? '6' : '7' ?>" class="text-center py-4 text-muted">
+                                <?= !empty($search) ? 'No projects match your search.' : 'No projects found.' ?>
+                            </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($projects as $row): ?>
@@ -74,14 +84,10 @@ require_once dirname(__DIR__) . '/layout/header.php';
             </table>
         </div>
 
-        <?php
-        $prefix = '';
-        require dirname(__DIR__) . '/layout/pagination.php';
-        ?>
+        <?php require dirname(__DIR__) . '/layout/pagination.php'; ?>
     </div>
 </div>
 
-<!-- ADD PROJECT DRAWER -->
 <?php if ($user_role !== 'Worker'): ?>
     <div class="offcanvas offcanvas-end" tabindex="-1" id="addProjectCanvas" style="width: 400px;">
         <div class="offcanvas-header">

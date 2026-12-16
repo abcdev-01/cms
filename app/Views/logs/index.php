@@ -5,9 +5,17 @@
  * @var int $total
  * @var int $page
  * @var int $totalPages
+ * @var string $search
  */
 require_once dirname(__DIR__) . '/layout/header.php';
 ?>
+
+<?php if (!empty($search)): ?>
+    <div class="alert" style="background: var(--accent-light); border: 1px solid var(--accent); color: var(--accent); display: flex; justify-content: space-between; align-items: center;">
+        <span><i class="bi bi-search"></i> Search results for "<strong><?= htmlspecialchars($search) ?></strong>" — <?= $total ?> log<?= $total !== 1 ? 's' : '' ?> found</span>
+        <a href="<?= BASE_URL ?>logs" class="btn btn-sm btn-outline">Clear</a>
+    </div>
+<?php endif; ?>
 
 <div class="card">
     <div class="card-header">
@@ -31,7 +39,9 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 <tbody>
                     <?php if (count($logs) === 0): ?>
                         <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">No activity recorded yet.</td>
+                            <td colspan="5" class="text-center py-4 text-muted">
+                                <?= !empty($search) ? 'No logs match your search.' : 'No activity recorded yet.' ?>
+                            </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($logs as $log): ?>
@@ -56,10 +66,7 @@ require_once dirname(__DIR__) . '/layout/header.php';
             </table>
         </div>
 
-        <?php
-        $prefix = '';
-        require dirname(__DIR__) . '/layout/pagination.php';
-        ?>
+        <?php require dirname(__DIR__) . '/layout/pagination.php'; ?>
     </div>
 </div>
 

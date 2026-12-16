@@ -1,11 +1,12 @@
 <?php
 
-/** 
+/**
  * @var array $tasks
  * @var int $total
  * @var int $page
  * @var int $totalPages
  * @var int $perPage
+ * @var string $search
  * @var array $projects
  * @var array $categories
  * @var array $workers
@@ -23,13 +24,18 @@ require_once dirname(__DIR__) . '/layout/header.php';
     <?php unset($_SESSION['flash']); ?>
 <?php endif; ?>
 
+<?php if (!empty($search)): ?>
+    <div class="alert" style="background: var(--accent-light); border: 1px solid var(--accent); color: var(--accent); display: flex; justify-content: space-between; align-items: center;">
+        <span><i class="bi bi-search"></i> Search results for "<strong><?= htmlspecialchars($search) ?></strong>" — <?= $total ?> task<?= $total !== 1 ? 's' : '' ?> found</span>
+        <a href="<?= BASE_URL ?>tasks" class="btn btn-sm btn-outline">Clear</a>
+    </div>
+<?php endif; ?>
+
 <div class="card">
     <div class="card-header">
         <h5>
             <?= $user_role === 'Worker' ? 'My Assigned Tasks' : 'All Tasks' ?>
-            <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">
-                (<?= $total ?> total)
-            </span>
+            <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span>
         </h5>
         <div class="d-flex gap-2 align-items-center">
             <a href="<?= BASE_URL ?>export/tasks" class="btn btn-outline btn-sm" title="Export to PDF">
@@ -61,7 +67,9 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 <tbody>
                     <?php if (count($tasks) === 0): ?>
                         <tr>
-                            <td colspan="<?= $user_role === 'Worker' ? '7' : '9' ?>" class="text-center py-4 text-muted">No tasks found.</td>
+                            <td colspan="<?= $user_role === 'Worker' ? '7' : '9' ?>" class="text-center py-4 text-muted">
+                                <?= !empty($search) ? 'No tasks match your search.' : 'No tasks found.' ?>
+                            </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($tasks as $row): ?>
@@ -100,20 +108,10 @@ require_once dirname(__DIR__) . '/layout/header.php';
             </table>
         </div>
 
-        <!-- PAGINATION -->
-        <?php
-        $prefix = '';
-        if (!empty($_GET)) {
-            $q = $_GET;
-            unset($q['page']);
-            if (!empty($q)) $prefix = http_build_query($q) . '&';
-        }
-        require dirname(__DIR__) . '/layout/pagination.php';
-        ?>
+        <?php require dirname(__DIR__) . '/layout/pagination.php'; ?>
     </div>
 </div>
 
-<!-- ADD TASK DRAWER -->
 <?php if ($user_role !== 'Worker'): ?>
     <div class="offcanvas offcanvas-end" tabindex="-1" id="addTaskCanvas" style="width: 400px;">
         <div class="offcanvas-header">

@@ -20,7 +20,6 @@ class ReportController extends Controller
 
         $reportModel = new Report();
 
-        // Handle Actions
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['report_id'])) {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -41,21 +40,22 @@ class ReportController extends Controller
             $this->redirect('reports');
         }
 
-        // PAGINATION
         $perPage = 15;
         $page = max(1, (int)($_GET['page'] ?? 1));
-        $total = $reportModel->getInboxCount($user_role);
+        $search = trim($_GET['q'] ?? '');
+        $total = $reportModel->getInboxCount($user_role, $search);
         $totalPages = max(1, (int)ceil($total / $perPage));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
-        $reports = $reportModel->getInboxPaginated($user_role, $perPage, $offset);
+        $reports = $reportModel->getInboxPaginated($user_role, $perPage, $offset, $search);
 
         $this->view('reports/index', [
             'reports' => $reports,
             'total' => $total,
             'page' => $page,
             'totalPages' => $totalPages,
+            'search' => $search,
             'user_role' => $user_role,
             'page_title' => 'Reports & Bugs',
             'active_page' => 'reports',

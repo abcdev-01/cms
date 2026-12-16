@@ -12,15 +12,7 @@ class ProjectController extends Controller
     public function index()
     {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
-        // PAGINATION + SEARCH
-        $perPage = 15;
-        $page = max(1, (int)($_GET['page'] ?? 1));
-        $search = trim($_GET['q'] ?? '');
-        $total = $projectModel->getCount($search);
-        $totalPages = max(1, (int)ceil($total / $perPage));
-        $page = min($page, $totalPages);
-        $offset = ($page - 1) * $perPage;
-        $projects = $projectModel->getPaginated($perPage, $offset, $search);
+
         $user_role = $_SESSION['role'];
         $projectModel = new Project();
 
@@ -46,14 +38,23 @@ class ProjectController extends Controller
             $this->redirect('projects');
         }
 
-        $projects = $projectModel->getAll();
+        $perPage = 15;
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $search = trim($_GET['q'] ?? '');
+        $total = $projectModel->getCount($search);
+        $totalPages = max(1, (int)ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $projects = $projectModel->getPaginated($perPage, $offset, $search);
 
         $this->view('projects/index', [
             'projects' => $projects,
-            'user_role' => $user_role,
-            'search' => $search,
+            'total' => $total,
             'page' => $page,
             'totalPages' => $totalPages,
+            'search' => $search,
+            'user_role' => $user_role,
             'page_title' => 'Projects',
             'active_page' => 'projects',
             'csrf_token' => $this->getCsrfToken()
@@ -68,7 +69,6 @@ class ProjectController extends Controller
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
             }
-
             $projectModel = new Project();
             if ($projectModel->delete((int)$id)) {
                 Logger::log("Deleted Project", "Project ID: " . $id);

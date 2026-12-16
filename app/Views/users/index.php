@@ -5,6 +5,7 @@
  * @var int $total
  * @var int $page
  * @var int $totalPages
+ * @var string $search
  * @var string $user_role
  * @var string $csrf_token
  */
@@ -17,6 +18,13 @@ require_once dirname(__DIR__) . '/layout/header.php';
         <button type='button' class='btn-close' data-bs-dismiss='alert'></button>
     </div>
     <?php unset($_SESSION['flash']); ?>
+<?php endif; ?>
+
+<?php if (!empty($search)): ?>
+    <div class="alert" style="background: var(--accent-light); border: 1px solid var(--accent); color: var(--accent); display: flex; justify-content: space-between; align-items: center;">
+        <span><i class="bi bi-search"></i> Search results for "<strong><?= htmlspecialchars($search) ?></strong>" — <?= $total ?> user<?= $total !== 1 ? 's' : '' ?> found</span>
+        <a href="<?= BASE_URL ?>users" class="btn btn-sm btn-outline">Clear</a>
+    </div>
 <?php endif; ?>
 
 <div class="card">
@@ -44,7 +52,9 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 <tbody>
                     <?php if (count($users) === 0): ?>
                         <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">No users found.</td>
+                            <td colspan="5" class="text-center py-4 text-muted">
+                                <?= !empty($search) ? 'No users match your search.' : 'No users found.' ?>
+                            </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($users as $row): ?>
@@ -69,14 +79,10 @@ require_once dirname(__DIR__) . '/layout/header.php';
             </table>
         </div>
 
-        <?php
-        $prefix = '';
-        require dirname(__DIR__) . '/layout/pagination.php';
-        ?>
+        <?php require dirname(__DIR__) . '/layout/pagination.php'; ?>
     </div>
 </div>
 
-<!-- ADD USER DRAWER -->
 <div class="offcanvas offcanvas-end" tabindex="-1" id="addUserCanvas" style="width: 400px;">
     <div class="offcanvas-header">
         <h5><i class="bi bi-person-plus-fill text-success"></i> Add New User</h5>
