@@ -1,12 +1,20 @@
 <?php
 
-/** @var array $logs */
+/**
+ * @var array $logs
+ * @var int $total
+ * @var int $page
+ * @var int $totalPages
+ */
 require_once dirname(__DIR__) . '/layout/header.php';
 ?>
 
 <div class="card">
     <div class="card-header">
-        <h5><i class="bi bi-journal-text"></i> System Activity Log (Last 200 events)</h5>
+        <h5>
+            <i class="bi bi-journal-text"></i> System Activity Log
+            <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span>
+        </h5>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
@@ -47,6 +55,11 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 </tbody>
             </table>
         </div>
+
+        <?php
+        $prefix = '';
+        require dirname(__DIR__) . '/layout/pagination.php';
+        ?>
     </div>
 </div>
 

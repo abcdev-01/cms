@@ -10,7 +10,6 @@ $user_avatar = null;
 $user_role = $_SESSION['role'] ?? 'Guest';
 $is_logged_in = isset($_SESSION['user_id']);
 
-// === LOAD THEME FROM DB (per-user) ===
 $page_theme = 'light';
 try {
     $db = Database::getInstance();
@@ -20,14 +19,11 @@ try {
         $stmt->execute([$_SESSION['user_id']]);
         $row = $stmt->fetch();
         if ($row) {
-            if (($row['theme'] ?? 'light') === 'dark') {
-                $page_theme = 'dark';
-            }
+            if (($row['theme'] ?? 'light') === 'dark') $page_theme = 'dark';
             $user_avatar = $row['avatar'];
         }
     }
 
-    // TASK NOTIFICATIONS
     if ($user_role === 'Worker') {
         $stmt = $db->prepare("SELECT COUNT(*) FROM tasks WHERE assigned_to = ? AND (status = 'Pending' OR status = 'In Progress')");
         $stmt->execute([$_SESSION['user_id'] ?? 0]);
@@ -42,22 +38,12 @@ try {
         $notifications = $notif_stmt->fetchAll();
     }
 
-    // REPORT NOTIFICATIONS
     if ($user_role === 'Manager' || $user_role === 'IT') {
-        $stmt = $db->prepare("
-            SELECT COUNT(*) FROM reports
-            WHERE LOWER(target_role) = LOWER(?)
-              AND (status IS NULL OR LOWER(status) != 'resolved')
-        ");
+        $stmt = $db->prepare("SELECT COUNT(*) FROM reports WHERE LOWER(target_role) = LOWER(?) AND (status IS NULL OR LOWER(status) != 'resolved')");
         $stmt->execute([$user_role]);
         $reports_count = (int) $stmt->fetchColumn();
 
-        $stmt = $db->prepare("
-            SELECT report_id, subject FROM reports
-            WHERE LOWER(target_role) = LOWER(?)
-              AND (status IS NULL OR LOWER(status) != 'resolved')
-            ORDER BY created_at DESC LIMIT 5
-        ");
+        $stmt = $db->prepare("SELECT report_id, subject FROM reports WHERE LOWER(target_role) = LOWER(?) AND (status IS NULL OR LOWER(status) != 'resolved') ORDER BY created_at DESC LIMIT 5");
         $stmt->execute([$user_role]);
         $report_notifications = $stmt->fetchAll();
     }
@@ -73,11 +59,18 @@ if ($is_logged_in && !empty($user_avatar)) {
     $has_avatar = file_exists($avatar_path);
 }
 
-// Ensure CSRF token exists for the theme toggle JS
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 $csrf_token = $_SESSION['csrf_token'];
+
+// === SEARCH BOX VISIBILITY ===
+// Only show search on pages that have searchable tables
+$searchable_pages = ['projects', 'tasks', 'users', 'reports', 'logs'];
+$show_search = $is_logged_in && in_array($active_page ?? '', $searchable_pages);
+
+// Path for the search form action (strips any existing query)
+$current_path = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
 ?>
 <!DOCTYPE html>
 <html lang="en" data-theme="<?= htmlspecialchars($page_theme) ?>">
@@ -92,7 +85,6 @@ $csrf_token = $_SESSION['csrf_token'];
     <link rel="stylesheet" href="<?= BASE_URL ?>css/style.css?v=<?= time() ?>">
 
     <script>
-        // Global vars for the theme toggle (only used when logged in)
         window.TASKFLOW = {
             loggedIn: <?= $is_logged_in ? 'true' : 'false' ?>,
             baseUrl: '<?= BASE_URL ?>',
@@ -194,25 +186,22 @@ $csrf_token = $_SESSION['csrf_token'];
                     </div>
                 </div>
 
-                <?php if ($is_logged_in): ?>
-                    <div class="search-box">
+                <?php if ($show_search): ?>
+                    <form method="GET" action="<?= htmlspecialchars($current_path) ?>" class="search-box">
                         <i class="bi bi-search"></i>
-                        <input type="text" id="tableSearch" placeholder="Search records...">
-                    </div>
+                        <input type="text" name="q" value="<?= htmlspecialchars($_GET['q'] ?? '') ?>" placeholder="Search records...">
+                    </form>
                 <?php else: ?>
                     <div></div>
                 <?php endif; ?>
 
                 <div class="nav-right">
-
                     <?php if ($is_logged_in): ?>
                         <button class="nav-icon-btn" id="themeToggle" title="Toggle Dark Mode" type="button">
                             <i class="bi bi-moon-fill theme-icon-light"></i>
                             <i class="bi bi-sun-fill theme-icon-dark"></i>
                         </button>
-                    <?php endif; ?>
 
-                    <?php if ($is_logged_in): ?>
                         <div class="dropdown">
                             <button class="nav-icon-btn" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="bi bi-bell"></i>
@@ -221,7 +210,6 @@ $csrf_token = $_SESSION['csrf_token'];
                                 <?php endif; ?>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end notification-dropdown" style="min-width: 320px;">
-
                                 <?php if ($notif_count > 0): ?>
                                     <li class="dropdown-header">
                                         <i class="bi bi-check2-square me-1"></i> Pending Tasks (<?= $notif_count ?>)

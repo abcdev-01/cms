@@ -36,7 +36,34 @@ class Report extends Model
         $stmt->execute([$role]);
         return $stmt->fetchAll();
     }
+    public function getInboxCount(string $role, ?string $search = null): int
+    {
+        $sql = "SELECT COUNT(*) FROM reports r LEFT JOIN users u ON r.user_id = u.user_id WHERE LOWER(r.target_role) = LOWER(?)";
+        $params = [$role];
+        if ($search !== null && trim($search) !== '') {
+            $like = '%' . trim($search) . '%';
+            $sql .= " AND (r.subject ILIKE ? OR r.message ILIKE ? OR u.full_name ILIKE ?)";
+            $params = array_merge($params, [$like, $like, $like]);
+        }
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
 
+    public function getInboxPaginated(string $role, int $limit, int $offset, ?string $search = null): array
+    {
+        $sql = "SELECT r.*, u.full_name AS sender_name FROM reports r LEFT JOIN users u ON r.user_id = u.user_id WHERE LOWER(r.target_role) = LOWER(?)";
+        $params = [$role];
+        if ($search !== null && trim($search) !== '') {
+            $like = '%' . trim($search) . '%';
+            $sql .= " AND (r.subject ILIKE ? OR r.message ILIKE ? OR u.full_name ILIKE ?)";
+            $params = array_merge($params, [$like, $like, $like]);
+        }
+        $sql .= " ORDER BY r.status ASC, r.created_at DESC LIMIT " . intval($limit) . " OFFSET " . intval($offset);
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
     // Resolve a ticket
     public function resolve(int $id): bool
     {

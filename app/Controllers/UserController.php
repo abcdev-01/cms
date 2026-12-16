@@ -46,20 +46,19 @@ class UserController extends Controller
             $this->redirect('users');
         }
 
-        // PAGINATION
         $perPage = 15;
         $page = max(1, (int)($_GET['page'] ?? 1));
-        $total = $userModel->getCountForRole($user_role);
+        $search = trim($_GET['q'] ?? '');
+        $total = $userModel->getCountForRole($user_role, $search);
         $totalPages = max(1, (int)ceil($total / $perPage));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
-
-        $users = $userModel->getPaginated($user_role, $perPage, $offset);
-
+        $users = $userModel->getPaginated($user_role, $perPage, $offset, $search);
         $this->view('users/index', [
             'users' => $users,
             'total' => $total,
             'page' => $page,
+            'search' => $search,
             'totalPages' => $totalPages,
             'user_role' => $user_role,
             'page_title' => 'Manage Users',

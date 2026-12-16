@@ -48,63 +48,75 @@ class Task extends Model
         return $data;
     }
 
-    // === PAGINATED FETCH ===
-    public function getTasksPaginated(string $role, int $userId, int $limit, int $offset): array
+    public function getTasksPaginated(string $role, int $userId, int $limit, int $offset, ?string $search = null): array
     {
+        $where = [];
+        $params = [];
+
         if ($role === 'Worker') {
-            $stmt = $this->db->prepare("
-                SELECT t.*, p.project_name, c.category_name, c.color, u.full_name AS assigned_name
-                FROM tasks t
-                LEFT JOIN projects p ON t.project_id = p.project_id
-                LEFT JOIN categories c ON t.category_id = c.category_id
-                LEFT JOIN users u ON t.assigned_to = u.user_id
-                WHERE t.assigned_to = ?
-                ORDER BY t.task_id DESC
-                LIMIT :limit OFFSET :offset
-            ");
-            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-            $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-            $stmt->bindValue(1, $userId, PDO::PARAM_INT);
-            $stmt->execute();
-            return $stmt->fetchAll();
-        } else {
-            $stmt = $this->db->prepare("
-                SELECT t.*, p.project_name, c.category_name, c.color, u.full_name AS assigned_name
-                FROM tasks t
-                LEFT JOIN projects p ON t.project_id = p.project_id
-                LEFT JOIN categories c ON t.category_id = c.category_id
-                LEFT JOIN users u ON t.assigned_to = u.user_id
-                ORDER BY t.task_id DESC
-                LIMIT :limit OFFSET :offset
-            ");
-            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-            $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-            $stmt->execute();
-            return $stmt->fetchAll();
+            $where[] = 't.assigned_to = ?';
+            $params[] = $userId;
         }
+
+        if ($search !== null && trim($search) !== '') {
+            $like = '%' . trim($search) . '%';
+            $where[] = '(t.task_title ILIKE ? OR t.description ILIKE ? OR p.project_name ILIKE ? OR c.category_name ILIKE ? OR u.full_name ILIKE ?)';
+            for ($i = 0; $i < 5; $i++) $params[] = $like;
+        }
+
+        $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        $sql = "SELECT t.*, p.project_name, c.category_name, c.color, u.full_name AS assigned_name
+                FROM tasks t
+                LEFT JOIN projects p ON t.project_id = p.project_id
+                LEFT JOIN categories c ON t.category_id = c.category_id
+                LEFT JOIN users u ON t.assigned_to = u.user_id
+                $whereSql
+                ORDER BY t.task_id DESC
+                LIMIT " . intval($limit) . " OFFSET " . intval($offset);
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
     }
 
-    public function getTaskCount(string $role, int $userId): int
+    public function getTaskCount(string $role, int $userId, ?string $search = null): int
     {
+        $where = [];
+        $params = [];
+
         if ($role === 'Worker') {
-            $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks WHERE assigned_to = ?");
-            $stmt->execute([$userId]);
-            return (int) $stmt->fetchColumn();
-        } else {
-            return (int) $this->db->query("SELECT COUNT(*) FROM tasks")->fetchColumn();
+            $where[] = 't.assigned_to = ?';
+            $params[] = $userId;
         }
+
+        if ($search !== null && trim($search) !== '') {
+            $like = '%' . trim($search) . '%';
+            $where[] = '(t.task_title ILIKE ? OR t.description ILIKE ? OR p.project_name ILIKE ? OR c.category_name ILIKE ? OR u.full_name ILIKE ?)';
+            for ($i = 0; $i < 5; $i++) $params[] = $like;
+        }
+
+        $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        $sql = "SELECT COUNT(*) FROM tasks t
+                LEFT JOIN projects p ON t.project_id = p.project_id
+                LEFT JOIN categories c ON t.category_id = c.category_id
+                LEFT JOIN users u ON t.assigned_to = u.user_id
+                $whereSql";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
     }
 
     public function getProjects(): array
     {
         return $this->db->query("SELECT project_id, project_name FROM projects ORDER BY project_name")->fetchAll();
     }
-
     public function getCategories(): array
     {
         return $this->db->query("SELECT category_id, category_name FROM categories ORDER BY category_name")->fetchAll();
     }
-
     public function getWorkers(): array
     {
         return $this->db->query("SELECT user_id, full_name FROM users WHERE role = 'Worker' ORDER BY full_name")->fetchAll();

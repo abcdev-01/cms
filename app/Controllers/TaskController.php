@@ -19,12 +19,8 @@ class TaskController extends Controller
         $userId = $_SESSION['user_id'];
         $taskModel = new Task();
 
-        // Handle Add Task POST
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task']) && $user_role !== 'Worker') {
-            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
-                die("CSRF validation failed.");
-            }
-
+            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) die("CSRF validation failed.");
             $data = [
                 'title' => trim($_POST['task_title']),
                 'desc' => trim($_POST['description']),
@@ -36,20 +32,19 @@ class TaskController extends Controller
                 'due_date' => !empty($_POST['due_date']) ? $_POST['due_date'] : null,
                 'created_by' => $userId
             ];
-
             if ($taskModel->create($data)) {
                 Logger::log("Created Task", "Task: " . $data['title']);
-
                 if (!empty($data['assigned_to'])) {
                     $db = Database::getInstance();
                     $stmt = $db->prepare("SELECT full_name, email FROM users WHERE user_id = ?");
                     $stmt->execute([$data['assigned_to']]);
                     $worker = $stmt->fetch();
-
                     if ($worker) {
-                        $emailSubject = "New Task Assigned: " . $data['title'];
-                        $emailBody = "
-                            <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;'>
+                        Mailer::send(
+                            $worker['email'],
+                            $worker['full_name'],
+                            "New Task Assigned: " . $data['title'],
+                            "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;'>
                                 <h2 style='color: #c2a578;'>TaskFlow</h2>
                                 <p>Hello <strong>{$worker['full_name']}</strong>,</p>
                                 <p>A new task has been assigned to you:</p>
@@ -62,9 +57,8 @@ class TaskController extends Controller
                                 <p style='margin-top: 30px;'>
                                     <a href='" . BASE_URL . "tasks' style='background: #1a1a1a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px;'>View Task</a>
                                 </p>
-                            </div>
-                        ";
-                        Mailer::send($worker['email'], $worker['full_name'], $emailSubject, $emailBody);
+                            </div>"
+                        );
                     }
                 }
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Task created successfully.'];
@@ -74,15 +68,16 @@ class TaskController extends Controller
             $this->redirect('tasks');
         }
 
-        // === PAGINATION ===
+        // PAGINATION + SEARCH
         $perPage = 15;
         $page = max(1, (int)($_GET['page'] ?? 1));
-        $total = $taskModel->getTaskCount($user_role, $userId);
+        $search = trim($_GET['q'] ?? '');
+        $total = $taskModel->getTaskCount($user_role, $userId, $search);
         $totalPages = max(1, (int)ceil($total / $perPage));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
-        $tasks = $taskModel->getTasksPaginated($user_role, $userId, $perPage, $offset);
+        $tasks = $taskModel->getTasksPaginated($user_role, $userId, $perPage, $offset, $search);
 
         $projects = ($user_role !== 'Worker') ? $taskModel->getProjects() : [];
         $categories = ($user_role !== 'Worker') ? $taskModel->getCategories() : [];
@@ -94,6 +89,7 @@ class TaskController extends Controller
             'page' => $page,
             'totalPages' => $totalPages,
             'perPage' => $perPage,
+            'search' => $search,
             'projects' => $projects,
             'categories' => $categories,
             'workers' => $workers,
@@ -107,11 +103,8 @@ class TaskController extends Controller
     public function delete($id = null)
     {
         if (!isset($_SESSION['user_id']) || $_SESSION['role'] === 'Worker') $this->redirect('tasks');
-
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && $id) {
-            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
-                die("CSRF validation failed.");
-            }
+            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) die("CSRF validation failed.");
             $taskModel = new Task();
             if ($taskModel->delete((int)$id)) {
                 Logger::log("Deleted Task", "Task ID: " . $id);

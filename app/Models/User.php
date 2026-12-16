@@ -21,6 +21,38 @@ class User extends Model
         $stmt->execute([$id]);
         return $stmt->fetch();
     }
+    public function getCountForRole(string $role, ?string $search = null): int
+    {
+        $where = [];
+        $params = [];
+        if ($role !== 'IT') $where[] = "role = 'Worker'";
+        if ($search !== null && trim($search) !== '') {
+            $like = '%' . trim($search) . '%';
+            $where[] = "(full_name ILIKE ? OR email ILIKE ? OR role ILIKE ?)";
+            $params = [$like, $like, $like];
+        }
+        $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM users $whereSql");
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function getPaginated(string $role, int $limit, int $offset, ?string $search = null): array
+    {
+        $where = [];
+        $params = [];
+        if ($role !== 'IT') $where[] = "role = 'Worker'";
+        if ($search !== null && trim($search) !== '') {
+            $like = '%' . trim($search) . '%';
+            $where[] = "(full_name ILIKE ? OR email ILIKE ? OR role ILIKE ?)";
+            $params = [$like, $like, $like];
+        }
+        $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+        $sql = "SELECT user_id, full_name, email, role, created_at FROM users $whereSql ORDER BY user_id DESC LIMIT " . intval($limit) . " OFFSET " . intval($offset);
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
 
     public function getUsersForRole(string $role): array
     {

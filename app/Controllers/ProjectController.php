@@ -12,7 +12,15 @@ class ProjectController extends Controller
     public function index()
     {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
-
+        // PAGINATION + SEARCH
+        $perPage = 15;
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $search = trim($_GET['q'] ?? '');
+        $total = $projectModel->getCount($search);
+        $totalPages = max(1, (int)ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+        $projects = $projectModel->getPaginated($perPage, $offset, $search);
         $user_role = $_SESSION['role'];
         $projectModel = new Project();
 
@@ -43,6 +51,9 @@ class ProjectController extends Controller
         $this->view('projects/index', [
             'projects' => $projects,
             'user_role' => $user_role,
+            'search' => $search,
+            'page' => $page,
+            'totalPages' => $totalPages,
             'page_title' => 'Projects',
             'active_page' => 'projects',
             'csrf_token' => $this->getCsrfToken()
