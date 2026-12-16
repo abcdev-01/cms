@@ -115,3 +115,19 @@ FROM information_schema.columns
 WHERE
     table_name = 'users'
     AND column_name = 'theme';
+
+ALTER TABLE tasks
+ADD COLUMN IF NOT EXISTS is_recurring BOOLEAN DEFAULT FALSE;
+
+ALTER TABLE tasks
+ADD COLUMN IF NOT EXISTS recurrence_type VARCHAR(20);
+
+ALTER TABLE tasks
+ADD COLUMN IF NOT EXISTS recurrence_interval INT DEFAULT 1;
+
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS recurrence_end_date DATE;
+
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS next_recurrence_date DATE;
+
+ALTER TABLE tasks
+ADD COLUMN IF NOT EXISTS parent_task_id INT REFERENCES tasks (task_id) ON DELETE SET NULL;

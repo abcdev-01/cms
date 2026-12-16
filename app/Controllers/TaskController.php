@@ -19,8 +19,18 @@ class TaskController extends Controller
         $userId = $_SESSION['user_id'];
         $taskModel = new Task();
 
+        // Run recurrence check (once per hour per session)
+        if (empty($_SESSION['recurrence_last_run']) || time() - $_SESSION['recurrence_last_run'] > 3600) {
+            $created = $taskModel->processRecurring();
+            $_SESSION['recurrence_last_run'] = time();
+        }
+
+        // Handle Add Task
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task']) && $user_role !== 'Worker') {
-            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) die("CSRF validation failed.");
+            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+                die("CSRF validation failed.");
+            }
+
             $data = [
                 'title' => trim($_POST['task_title']),
                 'desc' => trim($_POST['description']),
@@ -30,10 +40,16 @@ class TaskController extends Controller
                 'priority' => $_POST['priority'] ?? 'Medium',
                 'status' => $_POST['status'] ?? 'Pending',
                 'due_date' => !empty($_POST['due_date']) ? $_POST['due_date'] : null,
-                'created_by' => $userId
+                'created_by' => $userId,
+                'is_recurring' => !empty($_POST['is_recurring']),
+                'recurrence_type' => $_POST['recurrence_type'] ?? null,
+                'recurrence_interval' => (int)($_POST['recurrence_interval'] ?? 1),
+                'recurrence_end_date' => !empty($_POST['recurrence_end_date']) ? $_POST['recurrence_end_date'] : null,
             ];
+
             if ($taskModel->create($data)) {
                 Logger::log("Created Task", "Task: " . $data['title']);
+
                 if (!empty($data['assigned_to'])) {
                     $db = Database::getInstance();
                     $stmt = $db->prepare("SELECT full_name, email FROM users WHERE user_id = ?");
@@ -68,7 +84,7 @@ class TaskController extends Controller
             $this->redirect('tasks');
         }
 
-        // PAGINATION + SEARCH
+        // Pagination + Search
         $perPage = 15;
         $page = max(1, (int)($_GET['page'] ?? 1));
         $search = trim($_GET['q'] ?? '');
@@ -104,7 +120,9 @@ class TaskController extends Controller
     {
         if (!isset($_SESSION['user_id']) || $_SESSION['role'] === 'Worker') $this->redirect('tasks');
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && $id) {
-            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) die("CSRF validation failed.");
+            if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+                die("CSRF validation failed.");
+            }
             $taskModel = new Task();
             if ($taskModel->delete((int)$id)) {
                 Logger::log("Deleted Task", "Task ID: " . $id);
