@@ -654,3 +654,137 @@ a { text-decoration: none; color: inherit; }
 
   .hero h1 { font-size: 2.5rem; }
 }
+
+/* ==========================================================================
+   9. DARK MODE VISIBILITY FIXES (keep at the end of the file)
+   ========================================================================== */
+[data-theme="dark"] {
+  --text-light: #909090;
+}
+
+[data-theme="dark"] .card,
+[data-theme="dark"] .offcanvas,
+[data-theme="dark"] .dropdown-menu,
+[data-theme="dark"] .modal-content {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--text-main);
+  --bs-table-hover-color: var(--text-main);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .nav-links {
+  background: var(--bg-surface);
+}
+/* ==========================================================================
+   11. FINAL DARK MODE FIXES (Landing / Login / File Input / Modal)
+   ========================================================================== */
+
+/* Landing page sections that were hardcoded white */
+[data-theme="dark"] .features-section {
+    background: var(--bg-surface);
+    border-top-color: var(--border);
+    border-bottom-color: var(--border);
+}
+[data-theme="dark"] .landing-footer {
+    background: var(--bg-surface);
+    border-top-color: var(--border);
+}
+[data-theme="dark"] .landing-nav {
+    background: rgba(13, 13, 13, 0.85);
+    border-bottom-color: var(--border);
+}
+[data-theme="dark"] .nav-links {
+    background: var(--bg-surface);
+}
+[data-theme="dark"] .nav-links a {
+    color: var(--text-muted);
+    border-bottom-color: var(--border);
+}
+[data-theme="dark"] .nav-links a:hover {
+    color: var(--accent);
+}
+
+/* Landing feature cards */
+[data-theme="dark"] .feature-card {
+    background-color: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.06);
+}
+[data-theme="dark"] .feature-card:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-color: rgba(201, 168, 118, 0.3);
+}
+
+/* Landing outline CTA hover fix */
+[data-theme="dark"] .btn-outline-custom:hover {
+    background: transparent;
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* File input button */
+[data-theme="dark"] input[type="file"] {
+    color: var(--text-main);
+}
+[data-theme="dark"] input[type="file"]::file-selector-button {
+    background-color: var(--accent);
+    color: #1a1a1a;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-right: 12px;
+    font-weight: 500;
+}
+[data-theme="dark"] input[type="file"]::file-selector-button:hover {
+    background-color: #d4b896;
+}
+
+/* Bootstrap modals */
+[data-theme="dark"] .modal-content {
+    background-color: var(--bg-surface);
+    border-color: var(--border);
+    color: var(--text-main);
+}
+[data-theme="dark"] .modal-header,
+[data-theme="dark"] .modal-footer {
+    border-color: var(--border);
+}
+
+/* Alert close buttons */
+[data-theme="dark"] .alert .btn-close {
+    filter: invert(1) grayscale(1);
+}
+
+/* Chart.js legend + tooltip */
+[data-theme="dark"] .chartjs-tooltip {
+    background: rgba(30, 30, 30, 0.95) !important;
+    color: var(--text-main) !important;
+}
+
+/* Login page (guest = always light, but keep overrides for safety) */
+[data-theme="dark"] .login-page {
+    background: var(--bg-body);
+}
+[data-theme="dark"] .login-card {
+    background: var(--bg-surface);
+    border-color: var(--border);
+    color: var(--text-main);
+}
+[data-theme="dark"] .login-logo h2 {
+    color: var(--text-main);
+}
+[data-theme="dark"] .login-logo p {
+    color: var(--text-muted);
+}
+
+/* Offcanvas full-width on mobile */
+@media (max-width: 768px) {
+    .offcanvas.offcanvas-end {
+        width: 100% !important;
+    }
+}

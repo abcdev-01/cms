@@ -71,4 +71,9 @@ class User extends Model
         $stmt = $this->db->prepare("UPDATE users SET avatar = ? WHERE user_id = ?");
         return $stmt->execute([$filename, $userId]);
     }
+    public function updateTheme(int $userId, string $theme): bool
+    {
+        $stmt = $this->db->prepare("UPDATE users SET theme = ? WHERE user_id = ?");
+        return $stmt->execute([$theme, $userId]);
+    }
 }

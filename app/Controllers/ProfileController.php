@@ -119,4 +119,31 @@ class ProfileController extends Controller
         }
         $this->redirect('profile');
     }
+    public function updateTheme(): void
+    {
+        if (!isset($_SESSION['user_id'])) {
+            http_response_code(403);
+            exit('Unauthorized');
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            exit('Method not allowed');
+        }
+        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+            http_response_code(403);
+            exit('CSRF failed');
+        }
+
+        $theme = $_POST['theme'] ?? 'light';
+        if (!in_array($theme, ['light', 'dark'], true)) {
+            $theme = 'light';
+        }
+
+        $userModel = new User();
+        $userModel->updateTheme($_SESSION['user_id'], $theme);
+
+        http_response_code(200);
+        echo 'OK';
+        exit;
+    }
 }

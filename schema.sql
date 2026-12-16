@@ -107,3 +107,5 @@ WHERE
     AND column_name = 'attachment';
 
 ALTER TABLE users ADD COLUMN avatar VARCHAR(255) DEFAULT NULL;
+
+ALTER TABLE users ADD COLUMN theme VARCHAR(10) DEFAULT 'light';

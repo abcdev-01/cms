@@ -18,7 +18,6 @@
 
             <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-            <!-- Sidebar Toggle -->
             <script>
                 document.addEventListener("DOMContentLoaded", function() {
                     const toggleBtn = document.getElementById("menuToggle");
@@ -33,23 +32,35 @@
                 });
             </script>
 
-            <!-- DARK MODE TOGGLE -->
             <script>
                 document.addEventListener("DOMContentLoaded", function() {
                     const themeToggle = document.getElementById("themeToggle");
                     if (themeToggle) {
-                        themeToggle.addEventListener("click", function() {
+                        themeToggle.addEventListener("click", async function() {
                             const html = document.documentElement;
                             const current = html.getAttribute("data-theme") || "light";
                             const next = current === "dark" ? "light" : "dark";
                             html.setAttribute("data-theme", next);
-                            localStorage.setItem("taskflow_theme", next);
+
+                            if (window.TASKFLOW && window.TASKFLOW.loggedIn) {
+                                try {
+                                    await fetch(window.TASKFLOW.baseUrl + "profile/theme", {
+                                        method: "POST",
+                                        headers: {
+                                            "Content-Type": "application/x-www-form-urlencoded"
+                                        },
+                                        body: "theme=" + encodeURIComponent(next) +
+                                            "&csrf_token=" + encodeURIComponent(window.TASKFLOW.csrfToken)
+                                    });
+                                } catch (e) {
+                                    console.error("Theme save failed:", e);
+                                }
+                            }
                         });
                     }
                 });
             </script>
 
-            <!-- Live Search -->
             <script>
                 document.addEventListener("DOMContentLoaded", function() {
                     const searchInput = document.getElementById("tableSearch");
