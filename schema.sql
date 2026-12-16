@@ -131,3 +131,13 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS next_recurrence_date DATE;
 
 ALTER TABLE tasks
 ADD COLUMN IF NOT EXISTS parent_task_id INT REFERENCES tasks (task_id) ON DELETE SET NULL;
+
+CREATE TABLE task_comments (
+    comment_id SERIAL PRIMARY KEY,
+    task_id INT NOT NULL REFERENCES tasks (task_id) ON DELETE CASCADE,
+    user_id INT REFERENCES users (user_id) ON DELETE SET NULL,
+    comment_text TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_task_comments_task ON task_comments (task_id);

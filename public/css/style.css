@@ -869,3 +869,112 @@ a.sidebar-brand {
 a.sidebar-brand:hover {
     opacity: 0.7;
 }
+
+/* ==========================================================================
+   13. FILTER CHIPS (Date Filters on Tasks)
+   ========================================================================== */
+.filter-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.filter-chip i {
+    font-size: 0.95rem;
+}
+
+.filter-chip:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+}
+
+.filter-chip.active {
+    background: var(--accent);
+    color: #1a1a1a;
+    border-color: var(--accent);
+    font-weight: 600;
+}
+
+.filter-chip.active i {
+    color: #1a1a1a;
+}
+
+.chip-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    background: var(--accent-light);
+    color: var(--accent);
+    border-radius: 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.chip-badge.danger { background: #fee2e2; color: #b91c1c; }
+.chip-badge.warning { background: #fef3c7; color: #b45309; }
+.chip-badge.info { background: #dbeafe; color: #1d4ed8; }
+
+.filter-chip.active .chip-badge {
+    background: rgba(0, 0, 0, 0.15);
+    color: #1a1a1a;
+}
+
+/* Dark mode */
+[data-theme="dark"] .filter-chip {
+    background: var(--bg-surface);
+    border-color: var(--border);
+    color: var(--text-muted);
+}
+
+[data-theme="dark"] .filter-chip:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+    border-color: var(--accent);
+}
+
+[data-theme="dark"] .filter-chip.active {
+    background: var(--accent);
+    color: #1a1a1a;
+    border-color: var(--accent);
+}
+
+[data-theme="dark"] .chip-badge {
+    background: rgba(212, 184, 150, 0.2);
+    color: var(--accent);
+}
+
+[data-theme="dark"] .chip-badge.danger { background: #4a1e1e; color: #f87171; }
+[data-theme="dark"] .chip-badge.warning { background: #4a3812; color: #fbbf24; }
+[data-theme="dark"] .chip-badge.info { background: #1e3a5f; color: #60a5fa; }
+
+[data-theme="dark"] .filter-chip.active .chip-badge {
+    background: rgba(0, 0, 0, 0.2);
+    color: #1a1a1a;
+}
+
+/* Overdue date highlight in dark mode */
+[data-theme="dark"] td[style*="var(--danger)"] {
+    color: var(--danger) !important;
+}

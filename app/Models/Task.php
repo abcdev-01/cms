@@ -49,10 +49,33 @@ class Task extends Model
         return $data;
     }
 
-    public function getTasksPaginated(string $role, int $userId, int $limit, int $offset, ?string $search = null): array
+    /**
+     * Build WHERE clause for date filters.
+     * Returns [sqlFragment, params] or [null, []] if no filter.
+     */
+    private function buildDateFilter(string $filter): array
+    {
+        switch ($filter) {
+            case 'overdue':
+                return ["t.due_date IS NOT NULL AND t.due_date < CURRENT_DATE AND t.status NOT IN ('Completed')", []];
+            case 'today':
+                return ["t.due_date = CURRENT_DATE", []];
+            case 'week':
+                return ["t.due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days'", []];
+            case 'month':
+                return ["t.due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '30 days'", []];
+            case 'no_due':
+                return ["t.due_date IS NULL", []];
+            default:
+                return [null, []];
+        }
+    }
+
+    public function getTasksPaginated(string $role, int $userId, int $limit, int $offset, ?string $search = null, string $dateFilter = ''): array
     {
         $where = [];
         $params = [];
+
         if ($role === 'Worker') {
             $where[] = 't.assigned_to = ?';
             $params[] = $userId;
@@ -62,6 +85,12 @@ class Task extends Model
             $where[] = '(t.task_title ILIKE ? OR t.description ILIKE ? OR p.project_name ILIKE ? OR c.category_name ILIKE ? OR u.full_name ILIKE ?)';
             for ($i = 0; $i < 5; $i++) $params[] = $like;
         }
+        [$dateSql, $dateParams] = $this->buildDateFilter($dateFilter);
+        if ($dateSql) {
+            $where[] = $dateSql;
+            $params = array_merge($params, $dateParams);
+        }
+
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
         $sql = "SELECT t.*, p.project_name, c.category_name, c.color, u.full_name AS assigned_name
                 FROM tasks t
@@ -76,10 +105,11 @@ class Task extends Model
         return $stmt->fetchAll();
     }
 
-    public function getTaskCount(string $role, int $userId, ?string $search = null): int
+    public function getTaskCount(string $role, int $userId, ?string $search = null, string $dateFilter = ''): int
     {
         $where = [];
         $params = [];
+
         if ($role === 'Worker') {
             $where[] = 't.assigned_to = ?';
             $params[] = $userId;
@@ -89,6 +119,12 @@ class Task extends Model
             $where[] = '(t.task_title ILIKE ? OR t.description ILIKE ? OR p.project_name ILIKE ? OR c.category_name ILIKE ? OR u.full_name ILIKE ?)';
             for ($i = 0; $i < 5; $i++) $params[] = $like;
         }
+        [$dateSql, $dateParams] = $this->buildDateFilter($dateFilter);
+        if ($dateSql) {
+            $where[] = $dateSql;
+            $params = array_merge($params, $dateParams);
+        }
+
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
         $sql = "SELECT COUNT(*) FROM tasks t
                 LEFT JOIN projects p ON t.project_id = p.project_id
@@ -98,6 +134,38 @@ class Task extends Model
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Returns counts for filter chips: overdue, today, week, month
+     */
+    public function getFilterCounts(string $role, int $userId): array
+    {
+        $counts = ['overdue' => 0, 'today' => 0, 'week' => 0, 'month' => 0, 'all' => 0];
+
+        $baseWhere = ($role === 'Worker') ? 'WHERE assigned_to = ?' : '';
+        $baseParams = ($role === 'Worker') ? [$userId] : [];
+
+        // ALL
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks $baseWhere");
+        $stmt->execute($baseParams);
+        $counts['all'] = (int) $stmt->fetchColumn();
+
+        $filters = [
+            'overdue' => "due_date IS NOT NULL AND due_date < CURRENT_DATE AND status NOT IN ('Completed')",
+            'today'   => "due_date = CURRENT_DATE",
+            'week'    => "due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days'",
+            'month'   => "due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '30 days'",
+        ];
+
+        foreach ($filters as $key => $cond) {
+            $whereSql = ($role === 'Worker') ? "WHERE assigned_to = ? AND ($cond)" : "WHERE ($cond)";
+            $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks $whereSql");
+            $stmt->execute($baseParams);
+            $counts[$key] = (int) $stmt->fetchColumn();
+        }
+
+        return $counts;
     }
 
     public function getProjects(): array
@@ -112,6 +180,22 @@ class Task extends Model
     {
         return $this->db->query("SELECT user_id, full_name FROM users WHERE role = 'Worker' ORDER BY full_name")->fetchAll();
     }
+    public function findWithDetails(int $id): array|false
+    {
+        $stmt = $this->db->prepare("
+            SELECT t.*, p.project_name, c.category_name, c.color,
+                   u.full_name AS assigned_name, cu.full_name AS creator_name
+            FROM tasks t
+            LEFT JOIN projects p ON t.project_id = p.project_id
+            LEFT JOIN categories c ON t.category_id = c.category_id
+            LEFT JOIN users u ON t.assigned_to = u.user_id
+            LEFT JOIN users cu ON t.created_by = cu.user_id
+            WHERE t.task_id = ?
+        ");
+        $stmt->execute([$id]);
+        return $stmt->fetch();
+    }
+
 
     public function create(array $data): bool
     {
@@ -127,12 +211,8 @@ class Task extends Model
                 $recurrence_type = $data['recurrence_type'] ?? 'weekly';
                 $recurrence_interval = max(1, (int)($data['recurrence_interval'] ?? 1));
                 $recurrence_end = !empty($data['recurrence_end_date']) ? $data['recurrence_end_date'] : null;
-
-                // First due date — default to today if not provided
                 $first_due = !empty($data['due_date']) ? $data['due_date'] : date('Y-m-d');
                 $data['due_date'] = $first_due;
-
-                // Next occurrence = first due + interval
                 $next_recurrence = $this->calculateNextDate($first_due, $recurrence_type, $recurrence_interval);
             }
 
@@ -158,7 +238,6 @@ class Task extends Model
             ]);
 
             $task_id = $this->db->lastInsertId();
-
             $prog_note = $is_recurring
                 ? "Recurring task created (repeats {$recurrence_type} every {$recurrence_interval})"
                 : "Task created";
@@ -174,11 +253,6 @@ class Task extends Model
         }
     }
 
-    /**
-     * Creates new task instances for any recurring parents whose next_recurrence_date has arrived.
-     * Idempotent — safe to call multiple times.
-     * Returns number of instances created.
-     */
     public function processRecurring(): int
     {
         $today = date('Y-m-d');
@@ -204,9 +278,7 @@ class Task extends Model
                 $this->createInstance($parent, $next);
                 $createdCount++;
                 $iterations++;
-
                 $next = $this->calculateNextDate($next, $parent['recurrence_type'], (int)$parent['recurrence_interval']);
-
                 if ($endDate && $next > $endDate) {
                     $stop = $this->db->prepare("UPDATE tasks SET is_recurring = FALSE, next_recurrence_date = NULL WHERE task_id = ?");
                     $stop->execute([$parent['task_id']]);
@@ -214,13 +286,11 @@ class Task extends Model
                     break;
                 }
             }
-
             if (!$stopped && $iterations < 30) {
                 $update = $this->db->prepare("UPDATE tasks SET next_recurrence_date = ? WHERE task_id = ?");
                 $update->execute([$next, $parent['task_id']]);
             }
         }
-
         return $createdCount;
     }
 
@@ -243,7 +313,6 @@ class Task extends Model
                 $parent['task_id']
             ]);
             $newId = $this->db->lastInsertId();
-
             $prog = $this->db->prepare("INSERT INTO task_progress (task_id, status, notes) VALUES (?, 'Pending', 'Recurring instance created')");
             $prog->execute([$newId]);
         } catch (\Exception $e) {
@@ -251,10 +320,6 @@ class Task extends Model
         }
     }
 
-    /**
-     * Calculates the next date based on recurrence type.
-     * Handles month-end overflow (Jan 31 + 1 month = Feb 28, not Mar 3).
-     */
     private function calculateNextDate(string $from, string $type, int $interval): string
     {
         $dt = new \DateTime($from);

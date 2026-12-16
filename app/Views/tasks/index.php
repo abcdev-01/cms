@@ -7,6 +7,8 @@
  * @var int $totalPages
  * @var int $perPage
  * @var string $search
+ * @var string $dateFilter
+ * @var array $filterCounts
  * @var array $projects
  * @var array $categories
  * @var array $workers
@@ -14,6 +16,12 @@
  * @var string $csrf_token
  */
 require_once dirname(__DIR__) . '/layout/header.php';
+
+// Build base URL params to preserve search when switching filters
+$baseParams = [];
+if (!empty($search)) $baseParams['q'] = $search;
+$baseQuery = $baseParams ? '?' . http_build_query($baseParams) . '&' : '?';
+$baseQueryNoFilter = $baseParams ? '?' . http_build_query($baseParams) : '';
 ?>
 
 <?php if (isset($_SESSION['flash'])): ?>
@@ -24,12 +32,56 @@ require_once dirname(__DIR__) . '/layout/header.php';
     <?php unset($_SESSION['flash']); ?>
 <?php endif; ?>
 
-<?php if (!empty($search)): ?>
-    <div class="alert" style="background: var(--accent-light); border: 1px solid var(--accent); color: var(--accent); display: flex; justify-content: space-between; align-items: center;">
-        <span><i class="bi bi-search"></i> Search results for "<strong><?= htmlspecialchars($search) ?></strong>" — <?= $total ?> task<?= $total !== 1 ? 's' : '' ?> found</span>
-        <a href="<?= BASE_URL ?>tasks" class="btn btn-sm btn-outline">Clear</a>
+<?php if (!empty($search) || !empty($dateFilter)): ?>
+    <div class="alert" style="background: var(--accent-light); border: 1px solid var(--accent); color: var(--accent); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <span>
+            <i class="bi bi-funnel"></i>
+            <?php if (!empty($search)): ?>
+                Search: "<strong><?= htmlspecialchars($search) ?></strong>"
+            <?php endif; ?>
+            <?php if (!empty($search) && !empty($dateFilter)): ?> • <?php endif; ?>
+            <?php if (!empty($dateFilter)): ?>
+                Filter: <strong><?= htmlspecialchars(str_replace('_', ' ', ucfirst($dateFilter))) ?></strong>
+            <?php endif; ?>
+            — <?= $total ?> task<?= $total !== 1 ? 's' : '' ?> found
+        </span>
+        <a href="<?= BASE_URL ?>tasks" class="btn btn-sm btn-outline">Clear all</a>
     </div>
 <?php endif; ?>
+
+<!-- DATE FILTER CHIPS -->
+<div class="filter-chips" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
+    <a href="<?= BASE_URL ?>tasks<?= $baseQueryNoFilter ?>" class="filter-chip <?= empty($dateFilter) ? 'active' : '' ?>">
+        <i class="bi bi-list-ul"></i> All (<?= $filterCounts['all'] ?>)
+    </a>
+    <a href="<?= BASE_URL ?>tasks<?= $baseQuery ?>filter=overdue" class="filter-chip <?= $dateFilter === 'overdue' ? 'active' : '' ?>">
+        <i class="bi bi-exclamation-circle"></i> Overdue
+        <?php if ($filterCounts['overdue'] > 0): ?>
+            <span class="chip-badge danger"><?= $filterCounts['overdue'] ?></span>
+        <?php endif; ?>
+    </a>
+    <a href="<?= BASE_URL ?>tasks<?= $baseQuery ?>filter=today" class="filter-chip <?= $dateFilter === 'today' ? 'active' : '' ?>">
+        <i class="bi bi-calendar-day"></i> Today
+        <?php if ($filterCounts['today'] > 0): ?>
+            <span class="chip-badge warning"><?= $filterCounts['today'] ?></span>
+        <?php endif; ?>
+    </a>
+    <a href="<?= BASE_URL ?>tasks<?= $baseQuery ?>filter=week" class="filter-chip <?= $dateFilter === 'week' ? 'active' : '' ?>">
+        <i class="bi bi-calendar-week"></i> This Week
+        <?php if ($filterCounts['week'] > 0): ?>
+            <span class="chip-badge info"><?= $filterCounts['week'] ?></span>
+        <?php endif; ?>
+    </a>
+    <a href="<?= BASE_URL ?>tasks<?= $baseQuery ?>filter=month" class="filter-chip <?= $dateFilter === 'month' ? 'active' : '' ?>">
+        <i class="bi bi-calendar-month"></i> This Month
+        <?php if ($filterCounts['month'] > 0): ?>
+            <span class="chip-badge"><?= $filterCounts['month'] ?></span>
+        <?php endif; ?>
+    </a>
+    <a href="<?= BASE_URL ?>tasks<?= $baseQuery ?>filter=no_due" class="filter-chip <?= $dateFilter === 'no_due' ? 'active' : '' ?>">
+        <i class="bi bi-calendar-x"></i> No Due Date
+    </a>
+</div>
 
 <div class="card">
     <div class="card-header">
@@ -68,17 +120,25 @@ require_once dirname(__DIR__) . '/layout/header.php';
                     <?php if (count($tasks) === 0): ?>
                         <tr>
                             <td colspan="<?= $user_role === 'Worker' ? '7' : '9' ?>" class="text-center py-4 text-muted">
-                                <?= !empty($search) ? 'No tasks match your search.' : 'No tasks found.' ?>
+                                <?php if (!empty($search) || !empty($dateFilter)): ?>
+                                    No tasks match your current filter.
+                                <?php else: ?>
+                                    No tasks found.
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($tasks as $row): ?>
+                            <?php
+                            // Highlight overdue dates in red
+                            $isOverdue = $row['due_date'] && strtotime($row['due_date']) < strtotime(date('Y-m-d')) && strtolower($row['status']) !== 'completed';
+                            ?>
                             <tr>
                                 <td><?= $row['task_id'] ?></td>
                                 <td>
                                     <strong><?= htmlspecialchars($row['task_title']) ?></strong>
-                                    <?php if (!empty($row['is_recurring']) && $row['is_recurring'] === true): ?>
-                                        <i class="bi bi-arrow-repeat" title="Recurring: <?= htmlspecialchars($row['recurrence_type']) ?> every <?= (int)$row['recurrence_interval'] ?>" style="color: var(--accent); font-size: 0.8rem; margin-left: 4px;"></i>
+                                    <?php if (!empty($row['is_recurring'])): ?>
+                                        <i class="bi bi-arrow-repeat" title="Recurring: <?= htmlspecialchars($row['recurrence_type'] ?? '') ?> every <?= (int)($row['recurrence_interval'] ?? 1) ?>" style="color: var(--accent); font-size: 0.8rem; margin-left: 4px;"></i>
                                     <?php endif; ?>
                                     <?php if (!empty($row['parent_task_id'])): ?>
                                         <i class="bi bi-link-45deg" title="Instance of recurring task #<?= $row['parent_task_id'] ?>" style="color: var(--text-light); font-size: 0.8rem; margin-left: 4px;"></i>
@@ -99,7 +159,10 @@ require_once dirname(__DIR__) . '/layout/header.php';
 
                                 <td><span class="badge <?= strtolower($row['priority']) ?>"><?= htmlspecialchars($row['priority']) ?></span></td>
                                 <td><span class="badge <?= strtolower($row['status']) ?>"><?= htmlspecialchars($row['status']) ?></span></td>
-                                <td><?= $row['due_date'] ? date('d M Y', strtotime($row['due_date'])) : '—' ?></td>
+                                <td style="<?= $isOverdue ? 'color: var(--danger); font-weight: 600;' : '' ?>">
+                                    <?= $row['due_date'] ? date('d M Y', strtotime($row['due_date'])) : '—' ?>
+                                    <?php if ($isOverdue): ?><i class="bi bi-exclamation-circle" title="Overdue"></i><?php endif; ?>
+                                </td>
 
                                 <?php if ($user_role !== 'Worker'): ?>
                                     <td>
@@ -127,7 +190,7 @@ require_once dirname(__DIR__) . '/layout/header.php';
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
         </div>
         <div class="offcanvas-body">
-            <form method="POST" action="<?= BASE_URL ?>tasks" id="addTaskForm">
+            <form method="POST" action="<?= BASE_URL ?>tasks">
                 <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
                 <div class="mb-3"><label class="form-label">Task Title</label><input type="text" name="task_title" class="form-control" required></div>
                 <div class="mb-3"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2"></textarea></div>
@@ -163,14 +226,11 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 </div>
                 <div class="mb-3"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
 
-                <!-- RECURRING SECTION -->
                 <div class="mb-3" style="padding: 12px; background: var(--bg-hover); border-radius: 8px; border: 1px solid var(--border);">
                     <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; font-size: 0.9rem; margin-bottom: 0;">
                         <input type="checkbox" name="is_recurring" id="isRecurring" value="1" style="width: 16px; height: 16px; cursor: pointer;">
-                        <i class="bi bi-arrow-repeat" style="color: var(--accent);"></i>
-                        Make this task recurring
+                        <i class="bi bi-arrow-repeat" style="color: var(--accent);"></i> Make this task recurring
                     </label>
-
                     <div id="recurringOptions" style="display: none; margin-top: 12px;">
                         <div class="row">
                             <div class="col-6 mb-2">
@@ -190,7 +250,6 @@ require_once dirname(__DIR__) . '/layout/header.php';
                         <div class="mb-2">
                             <label class="form-label" style="font-size: 0.8rem;">End date (optional)</label>
                             <input type="date" name="recurrence_end_date" class="form-control">
-                            <small class="text-muted" style="font-size: 0.75rem;">Leave empty to repeat forever</small>
                         </div>
                     </div>
                 </div>

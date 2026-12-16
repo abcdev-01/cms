@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Models\Task;
+use App\Models\TaskComment;
 use App\Core\Logger;
 use App\Core\Mailer;
 use App\Core\Database;
@@ -19,13 +20,11 @@ class TaskController extends Controller
         $userId = $_SESSION['user_id'];
         $taskModel = new Task();
 
-        // Run recurrence check (once per hour per session)
         if (empty($_SESSION['recurrence_last_run']) || time() - $_SESSION['recurrence_last_run'] > 3600) {
-            $created = $taskModel->processRecurring();
+            $taskModel->processRecurring();
             $_SESSION['recurrence_last_run'] = time();
         }
 
-        // Handle Add Task
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task']) && $user_role !== 'Worker') {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -49,7 +48,6 @@ class TaskController extends Controller
 
             if ($taskModel->create($data)) {
                 Logger::log("Created Task", "Task: " . $data['title']);
-
                 if (!empty($data['assigned_to'])) {
                     $db = Database::getInstance();
                     $stmt = $db->prepare("SELECT full_name, email FROM users WHERE user_id = ?");
@@ -84,16 +82,25 @@ class TaskController extends Controller
             $this->redirect('tasks');
         }
 
-        // Pagination + Search
         $perPage = 15;
         $page = max(1, (int)($_GET['page'] ?? 1));
         $search = trim($_GET['q'] ?? '');
-        $total = $taskModel->getTaskCount($user_role, $userId, $search);
+        $dateFilter = trim($_GET['filter'] ?? '');
+        $allowedFilters = ['overdue', 'today', 'week', 'month', 'no_due'];
+        if (!in_array($dateFilter, $allowedFilters, true)) $dateFilter = '';
+
+        $total = $taskModel->getTaskCount($user_role, $userId, $search, $dateFilter);
         $totalPages = max(1, (int)ceil($total / $perPage));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
-        $tasks = $taskModel->getTasksPaginated($user_role, $userId, $perPage, $offset, $search);
+        $tasks = $taskModel->getTasksPaginated($user_role, $userId, $perPage, $offset, $search, $dateFilter);
+        $filterCounts = $taskModel->getFilterCounts($user_role, $userId);
+
+        // Comment counts for the visible tasks
+        $taskIds = array_column($tasks, 'task_id');
+        $commentModel = new TaskComment();
+        $commentCounts = $commentModel->countsForTasks($taskIds);
 
         $projects = ($user_role !== 'Worker') ? $taskModel->getProjects() : [];
         $categories = ($user_role !== 'Worker') ? $taskModel->getCategories() : [];
@@ -106,6 +113,9 @@ class TaskController extends Controller
             'totalPages' => $totalPages,
             'perPage' => $perPage,
             'search' => $search,
+            'dateFilter' => $dateFilter,
+            'filterCounts' => $filterCounts,
+            'commentCounts' => $commentCounts,
             'projects' => $projects,
             'categories' => $categories,
             'workers' => $workers,
@@ -114,6 +124,108 @@ class TaskController extends Controller
             'active_page' => 'tasks',
             'csrf_token' => $this->getCsrfToken()
         ]);
+    }
+
+    public function view($id = null)
+    {
+        if (!isset($_SESSION['user_id']) || !$id) $this->redirect('tasks');
+
+        $user_role = $_SESSION['role'];
+        $userId = $_SESSION['user_id'];
+        $taskModel = new Task();
+        $commentModel = new TaskComment();
+
+        $task = $taskModel->findWithDetails((int)$id);
+        if (!$task) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Task not found.'];
+            $this->redirect('tasks');
+        }
+
+        // Data segregation — workers can only view their own tasks
+        if ($user_role === 'Worker' && (int)$task['assigned_to'] !== $userId) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'You do not have access to this task.'];
+            $this->redirect('tasks');
+        }
+
+        $comments = $commentModel->getByTask((int)$id);
+
+        $this->view('tasks/view', [
+            'task' => $task,
+            'comments' => $comments,
+            'user_role' => $user_role,
+            'page_title' => 'Task #' . $task['task_id'],
+            'active_page' => 'tasks',
+            'csrf_token' => $this->getCsrfToken()
+        ]);
+    }
+
+    public function addComment($id = null)
+    {
+        if (!isset($_SESSION['user_id']) || !$id) $this->redirect('tasks');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('tasks/view/' . $id);
+        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+            die("CSRF validation failed.");
+        }
+
+        $user_role = $_SESSION['role'];
+        $userId = $_SESSION['user_id'];
+        $taskModel = new Task();
+
+        $task = $taskModel->findWithDetails((int)$id);
+        if (!$task) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Task not found.'];
+            $this->redirect('tasks');
+        }
+        if ($user_role === 'Worker' && (int)$task['assigned_to'] !== $userId) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Access denied.'];
+            $this->redirect('tasks');
+        }
+
+        $text = trim($_POST['comment_text'] ?? '');
+        if ($text === '') {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Comment cannot be empty.'];
+            $this->redirect('tasks/view/' . $id);
+        }
+
+        $commentModel = new TaskComment();
+        if ($commentModel->add((int)$id, $userId, $text)) {
+            Logger::log("Added Task Comment", "Task #{$id}: " . substr($text, 0, 60));
+            $_SESSION['flash'] = ['type' => 'success', 'message' => 'Comment added.'];
+        } else {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to add comment.'];
+        }
+        $this->redirect('tasks/view/' . $id);
+    }
+
+    public function deleteComment($commentId = null)
+    {
+        if (!isset($_SESSION['user_id']) || !$commentId) $this->redirect('tasks');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('tasks');
+        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+            die("CSRF validation failed.");
+        }
+
+        $commentModel = new TaskComment();
+        $comment = $commentModel->findById((int)$commentId);
+        if (!$comment) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Comment not found.'];
+            $this->redirect('tasks');
+        }
+
+        $user_role = $_SESSION['role'];
+        $userId = $_SESSION['user_id'];
+
+        // Only the author or an IT admin can delete
+        if ($user_role !== 'IT' && (int)$comment['user_id'] !== $userId) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'You can only delete your own comments.'];
+            $this->redirect('tasks/view/' . $comment['task_id']);
+        }
+
+        if ($commentModel->delete((int)$commentId)) {
+            Logger::log("Deleted Task Comment", "Comment ID: {$commentId}");
+            $_SESSION['flash'] = ['type' => 'success', 'message' => 'Comment deleted.'];
+        }
+        $this->redirect('tasks/view/' . $comment['task_id']);
     }
 
     public function delete($id = null)
