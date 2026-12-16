@@ -109,7 +109,14 @@ require_once dirname(__DIR__) . '/layout/header.php';
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         const ctx = document.getElementById('taskChart').getContext('2d');
-        new Chart(ctx, {
+
+        function getLegendColor() {
+            return document.documentElement.getAttribute('data-theme') === 'dark' ?
+                '#a0a0a0' :
+                '#737373';
+        }
+
+        const chart = new Chart(ctx, {
             type: 'doughnut',
             data: {
                 labels: <?= json_encode($chart_labels) ?>,
@@ -127,11 +134,21 @@ require_once dirname(__DIR__) . '/layout/header.php';
                         position: 'bottom',
                         labels: {
                             boxWidth: 12,
-                            padding: 20
+                            padding: 20,
+                            color: getLegendColor()
                         }
                     }
                 }
             }
+        });
+
+        // Update legend color when theme toggles (no refresh needed)
+        new MutationObserver(function() {
+            chart.options.plugins.legend.labels.color = getLegendColor();
+            chart.update();
+        }).observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['data-theme']
         });
     });
 </script>

@@ -6,13 +6,19 @@ $notif_count = 0;
 $notifications = [];
 $reports_count = 0;
 $report_notifications = [];
+$user_avatar = null;
 $user_role = $_SESSION['role'] ?? 'Guest';
 $is_logged_in = isset($_SESSION['user_id']);
 
 try {
     $db = Database::getInstance();
 
-    // === TASK NOTIFICATIONS ===
+    if ($is_logged_in) {
+        $stmt = $db->prepare("SELECT avatar FROM users WHERE user_id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user_avatar = $stmt->fetchColumn();
+    }
+
     if ($user_role === 'Worker') {
         $stmt = $db->prepare("SELECT COUNT(*) FROM tasks WHERE assigned_to = ? AND (status = 'Pending' OR status = 'In Progress')");
         $stmt->execute([$_SESSION['user_id'] ?? 0]);
@@ -27,9 +33,7 @@ try {
         $notifications = $notif_stmt->fetchAll();
     }
 
-    // === REPORT NOTIFICATIONS (More forgiving query) ===
     if ($user_role === 'Manager' || $user_role === 'IT') {
-        // Count any report that ISN'T resolved (handles null, 'open', 'Open', etc.)
         $stmt = $db->prepare("
             SELECT COUNT(*) FROM reports 
             WHERE LOWER(target_role) = LOWER(?) 
@@ -52,6 +56,12 @@ try {
 }
 
 $total_badge = $notif_count + $reports_count;
+
+$has_avatar = false;
+if ($is_logged_in && !empty($user_avatar)) {
+    $avatar_path = dirname(__DIR__, 3) . '/public/uploads/avatars/' . $user_avatar;
+    $has_avatar = file_exists($avatar_path);
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -60,6 +70,16 @@ $total_badge = $notif_count + $reports_count;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $page_title ?? 'TaskFlow' ?> — TaskFlow</title>
+
+    <!-- Apply saved theme BEFORE CSS loads (prevents white flash) -->
+    <script>
+        (function() {
+            var theme = localStorage.getItem('taskflow_theme') || 'light';
+            if (theme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -169,6 +189,13 @@ $total_badge = $notif_count + $reports_count;
                 <?php endif; ?>
 
                 <div class="nav-right">
+
+                    <!-- DARK MODE TOGGLE -->
+                    <button class="nav-icon-btn" id="themeToggle" title="Toggle Dark Mode" type="button">
+                        <i class="bi bi-moon-fill theme-icon-light"></i>
+                        <i class="bi bi-sun-fill theme-icon-dark"></i>
+                    </button>
+
                     <?php if ($is_logged_in): ?>
                         <div class="dropdown">
                             <button class="nav-icon-btn" data-bs-toggle="dropdown" aria-expanded="false">
@@ -221,10 +248,15 @@ $total_badge = $notif_count + $reports_count;
                                 <?php endif; ?>
                             </ul>
                         </div>
-                        <div class="user-pill">
-                            <img src="https://ui-avatars.com/api/?name=<?= urlencode($_SESSION['full_name'] ?? 'Admin') ?>&background=c2a578&color=fff" alt="User">
+
+                        <a href="<?= BASE_URL ?>profile" class="user-pill" style="text-decoration: none;">
+                            <?php if ($has_avatar): ?>
+                                <img src="<?= BASE_URL ?>uploads/avatars/<?= htmlspecialchars($user_avatar) ?>?v=<?= time() ?>" alt="User" style="object-fit: cover;">
+                            <?php else: ?>
+                                <img src="https://ui-avatars.com/api/?name=<?= urlencode($_SESSION['full_name'] ?? 'Admin') ?>&background=c2a578&color=fff" alt="User">
+                            <?php endif; ?>
                             <span><?= htmlspecialchars($_SESSION['full_name'] ?? 'Admin') ?></span>
-                        </div>
+                        </a>
                     <?php else: ?>
                         <a href="<?= BASE_URL ?>auth" class="btn btn-primary btn-sm">Login</a>
                     <?php endif; ?>

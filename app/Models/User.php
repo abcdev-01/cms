@@ -6,6 +6,7 @@ use App\Core\Model;
 
 class User extends Model
 {
+
     public function findByEmail(string $email): array|false
     {
         $stmt = $this->db->prepare("SELECT * FROM users WHERE email = ?");
@@ -13,7 +14,13 @@ class User extends Model
         return $stmt->fetch();
     }
 
-    // NEW: Get users based on role
+    public function findById(int $id): array|false
+    {
+        $stmt = $this->db->prepare("SELECT * FROM users WHERE user_id = ?");
+        $stmt->execute([$id]);
+        return $stmt->fetch();
+    }
+
     public function getUsersForRole(string $role): array
     {
         if ($role === 'IT') {
@@ -32,7 +39,6 @@ class User extends Model
         }
     }
 
-    // NEW: Create a new user
     public function createUser(array $data): bool
     {
         try {
@@ -47,11 +53,22 @@ class User extends Model
                 $data['role']
             ]);
         } catch (\PDOException $e) {
-            // PostgreSQL unique violation
             if ($e->getCode() == 23505) {
                 return false;
             }
             throw $e;
         }
+    }
+
+    public function updatePassword(int $userId, string $newPassword): bool
+    {
+        $stmt = $this->db->prepare("UPDATE users SET password = ? WHERE user_id = ?");
+        return $stmt->execute([password_hash($newPassword, PASSWORD_DEFAULT), $userId]);
+    }
+
+    public function updateAvatar(int $userId, string $filename): bool
+    {
+        $stmt = $this->db->prepare("UPDATE users SET avatar = ? WHERE user_id = ?");
+        return $stmt->execute([$filename, $userId]);
     }
 }

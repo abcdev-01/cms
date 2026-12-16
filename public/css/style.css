@@ -4,14 +4,18 @@
    2. Layout (Sidebar, Main Wrapper, Navbar)
    3. Internal App Components (Cards, Tables, Forms, Buttons)
    4. Landing Page Specific (Hero, Features, Sticky Nav)
-   5. Responsive Media Queries
+   5. Notification Bell
+   6. Dark Mode (variables + component overrides)
+   7. Dark Mode Contrast Fixes
+   8. Responsive Media Queries
    ========================================================================== */
 
-/* 1. VARIABLES & BASE RESET */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
+/* ==========================================================================
+   1. VARIABLES & BASE RESET
+   ========================================================================== */
 :root {
-  /* Colors */
   --bg-body: #f8f7f5;
   --bg-surface: #ffffff;
   --bg-hover: #f1f0ec;
@@ -49,11 +53,10 @@ body {
 a { text-decoration: none; color: inherit; }
 
 /* ==========================================================================
-   2. LAYOUT (Internal App)
+   2. LAYOUT
    ========================================================================== */
 .app-wrapper { display: flex; min-height: 100vh; }
 
-/* Sidebar */
 .sidebar {
   width: var(--sidebar-width);
   background-color: var(--bg-surface);
@@ -88,7 +91,6 @@ a { text-decoration: none; color: inherit; }
 .nav-item.active { background: var(--accent-light); color: var(--accent); font-weight: 600; }
 .sidebar-footer { margin-top: auto; }
 
-/* Main Wrapper */
 .main-wrapper {
   flex: 1; display: flex; flex-direction: column; min-height: 100vh;
   margin-left: var(--sidebar-width);
@@ -97,7 +99,6 @@ a { text-decoration: none; color: inherit; }
 }
 .main-wrapper.expanded { margin-left: 0; width: 100%; }
 
-/* Top Navbar (Internal App) */
 .top-navbar {
   height: var(--navbar-height); padding: 0 32px;
   display: flex; align-items: center; justify-content: space-between;
@@ -113,7 +114,6 @@ a { text-decoration: none; color: inherit; }
 .nav-title { font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .nav-title i { color: var(--accent); }
 
-/* Search Box */
 .search-box { position: relative; width: 300px; }
 .search-box input {
   width: 100%; padding: 10px 16px 10px 40px; border: 1px solid var(--border);
@@ -122,7 +122,6 @@ a { text-decoration: none; color: inherit; }
 .search-box input:focus { border-color: var(--accent); }
 .search-box i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-light); }
 
-/* Right Nav */
 .nav-right { display: flex; align-items: center; gap: 20px; }
 .nav-icon { color: var(--text-muted); font-size: 1.2rem; cursor: pointer; }
 .user-pill {
@@ -132,14 +131,12 @@ a { text-decoration: none; color: inherit; }
 .user-pill img { width: 30px; height: 30px; border-radius: 50%; background: #ddd; }
 .user-pill span { font-size: 0.9rem; font-weight: 500; }
 
-/* Page Content */
 .page-content { padding: 0 32px 32px 32px; flex: 1; }
 
 /* ==========================================================================
    3. INTERNAL APP COMPONENTS
    ========================================================================== */
 
-/* Quick Actions */
 .quick-actions {
   background: var(--bg-surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 24px; margin-bottom: 24px; box-shadow: var(--shadow);
@@ -155,7 +152,6 @@ a { text-decoration: none; color: inherit; }
 .btn-pill:hover { background: var(--bg-hover); }
 .btn-pill i { color: var(--accent); }
 
-/* Stats */
 .stats-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 24px; margin-bottom: 24px;
@@ -174,10 +170,8 @@ a { text-decoration: none; color: inherit; }
 .stat-trend { font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
 .stat-trend.positive { color: var(--success); }
 
-/* 2-Column Layout */
 .dashboard-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
 
-/* Panels */
 .card {
   background: var(--bg-surface); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; height: 100%;
@@ -190,7 +184,6 @@ a { text-decoration: none; color: inherit; }
 .card-body { padding: 24px; }
 .card-body.p-0 { padding: 0; }
 
-/* Tables */
 .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table { width: 100%; border-collapse: collapse; }
 .table th {
@@ -201,7 +194,6 @@ a { text-decoration: none; color: inherit; }
 .table td { padding: 16px 24px; border-bottom: 1px solid var(--border); font-size: 0.9rem; vertical-align: middle; }
 .table tbody tr:hover { background: var(--bg-body); }
 
-/* Badges & Buttons */
 .badge {
   display: inline-flex; padding: 4px 10px; font-size: 0.75rem;
   font-weight: 600; border-radius: 6px; text-transform: capitalize;
@@ -226,7 +218,6 @@ a { text-decoration: none; color: inherit; }
 .btn-icon { background: none; border: none; color: var(--text-light); cursor: pointer; padding: 4px; transition: 0.2s; }
 .btn-icon:hover { color: var(--danger); background: #fee2e2; border-radius: 4px; }
 
-/* Forms & Alerts */
 .form-label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 6px; }
 .form-control, .form-select {
   width: 100%; padding: 10px 14px; border: 1px solid var(--border);
@@ -238,7 +229,6 @@ a { text-decoration: none; color: inherit; }
 .alert-success { background: #d1fae5; color: #065f46; }
 .alert-danger { background: #fee2e2; color: #991b1b; }
 
-/* Add Button & Offcanvas */
 .btn-add-icon {
   display: inline-flex; align-items: center; justify-content: center;
   width: 38px; height: 38px; border-radius: 50%;
@@ -254,7 +244,6 @@ a { text-decoration: none; color: inherit; }
 .btn-close { filter: grayscale(1); opacity: 0.5; transition: 0.2s; }
 .btn-close:hover { opacity: 1; }
 
-/* App Footer */
 .footer { padding: 24px 32px; border-top: 1px solid var(--border); background: var(--bg-body); margin-top: auto; }
 .footer-content { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--text-muted); }
 .footer-content p { margin: 0; }
@@ -263,7 +252,6 @@ a { text-decoration: none; color: inherit; }
 .footer-links a:hover { color: var(--accent); }
 .footer-links .divider { color: var(--text-light); font-size: 0.7rem; }
 
-/* Login Page */
 .login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--bg-body); }
 .login-card { background: var(--bg-surface); padding: 40px; border-radius: var(--radius); box-shadow: var(--shadow); width: 100%; max-width: 400px; border: 1px solid var(--border); }
 .login-logo { text-align: center; margin-bottom: 32px; }
@@ -277,7 +265,7 @@ a { text-decoration: none; color: inherit; }
 .input-group .form-control { border-radius: 0 var(--radius) var(--radius) 0; }
 
 /* ==========================================================================
-   4. LANDING PAGE (index.php)
+   4. LANDING PAGE
    ========================================================================== */
 .landing-nav {
   position: fixed;
@@ -295,14 +283,9 @@ a { text-decoration: none; color: inherit; }
 }
 
 .brand-logo {
-  font-size: 1.4rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-decoration: none;
-  color: var(--text-main);
-  z-index: 1001;
+  font-size: 1.4rem; font-weight: 700;
+  display: flex; align-items: center; gap: 10px;
+  text-decoration: none; color: var(--text-main); z-index: 1001;
 }
 .brand-logo i { color: var(--accent); font-size: 1.6rem; }
 
@@ -310,16 +293,7 @@ a { text-decoration: none; color: inherit; }
 .nav-links a { text-decoration: none; color: var(--text-muted); font-weight: 500; font-size: 0.95rem; transition: color 0.2s; }
 .nav-links a:hover { color: var(--accent); }
 
-.mobile-toggle {
-  display: none;
-  background: none;
-  border: none;
-  font-size: 1.8rem;
-  color: var(--text-main);
-  cursor: pointer;
-  z-index: 1001;
-  padding: 0;
-}
+.mobile-toggle { display: none; background: none; border: none; font-size: 1.8rem; color: var(--text-main); cursor: pointer; z-index: 1001; padding: 0; }
 
 .hero { padding: 160px 20px 80px 20px; text-align: center; max-width: 900px; margin: 0 auto; }
 .hero h1 { font-size: 3.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 24px; letter-spacing: -1px; }
@@ -346,14 +320,317 @@ a { text-decoration: none; color: inherit; }
 .landing-footer a:hover { color: var(--accent); }
 
 /* ==========================================================================
-   5. RESPONSIVE DESIGN
+   5. NOTIFICATION BELL
    ========================================================================== */
-@media (max-width: 1024px) { 
-  .dashboard-grid { grid-template-columns: 1fr; } 
+.nav-icon-btn {
+  background: none; border: none; color: var(--text-muted);
+  font-size: 1.2rem; cursor: pointer; position: relative; padding: 4px;
+  transition: color 0.2s;
+}
+.nav-icon-btn:hover { color: var(--text-main); }
+
+.notification-badge {
+  position: absolute; top: -2px; right: -4px;
+  background-color: var(--danger); color: white;
+  font-size: 0.65rem; font-weight: 700; padding: 2px 5px;
+  border-radius: 10px; border: 2px solid var(--bg-body);
+}
+
+.notification-dropdown {
+  width: 300px; border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg, 0 10px 25px rgba(0,0,0,0.05));
+  border-radius: var(--radius); padding: 0;
+}
+.notification-dropdown .dropdown-header {
+  padding: 12px 20px; font-weight: 600; color: var(--text-main);
+  border-bottom: 1px solid var(--border); background-color: #fafafa;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.notification-dropdown .dropdown-item {
+  padding: 12px 20px; font-size: 0.9rem; color: var(--text-main);
+  border-bottom: 1px solid #f3f3f3; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.notification-dropdown .dropdown-item:hover { background-color: var(--bg-body); }
+.notification-dropdown .dropdown-divider { margin: 0; }
+/* ==========================================================================
+   6. DARK MODE — VARIABLES & OVERRIDES
+   ========================================================================== */
+[data-theme="dark"] {
+  /* Deeper body, lighter cards = better depth */
+  --bg-body: #0a0a0a;
+  --bg-surface: #1e1e1e;
+  --bg-hover: #2a2a2a;
+
+  /* Brighter text for better readability */
+  --text-main: #f0f0f0;
+  --text-muted: #a8a8a8;
+  --text-light: #787878;
+
+  /* Gold accent stays warm */
+  --accent: #d4b896;
+  --accent-light: #2e261c;  /* warm dark brown — visible on cards */
+
+  --success: #34d399;
+  --danger: #f87171;
+
+  /* Visible borders (was #2a2a2a — too subtle) */
+  --border: #333333;
+
+  /* Stronger shadows for actual depth */
+  --shadow: 0 2px 12px rgba(0,0,0,0.6);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.7);
+  --shadow-lg: 0 10px 30px rgba(0,0,0,0.6);
+  --shadow-sidebar: 8px 0 24px rgba(0,0,0,0.5);
+
+  /* Tells Chrome to render form controls in dark mode */
+  color-scheme: dark;
+}
+
+.theme-icon-dark { display: none; }
+[data-theme="dark"] .theme-icon-light { display: none; }
+[data-theme="dark"] .theme-icon-dark { display: inline-block; }
+
+/* Form controls */
+[data-theme="dark"] .form-control,
+[data-theme="dark"] .form-select {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border-color: var(--border);
+}
+[data-theme="dark"] .form-control::placeholder { color: var(--text-light); }
+[data-theme="dark"] .form-control:focus,
+[data-theme="dark"] .form-select:focus {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border-color: var(--accent);
+  /* Gold glow instead of Bootstrap blue */
+  box-shadow: 0 0 0 0.2rem rgba(212, 184, 150, 0.15);
+}
+
+/* Dropdowns */
+[data-theme="dark"] .dropdown-menu { 
+  background-color: var(--bg-surface); 
+  border-color: var(--border); 
+}
+[data-theme="dark"] .dropdown-item { color: var(--text-main); }
+[data-theme="dark"] .dropdown-item:hover { 
+  background-color: var(--bg-hover); 
+  color: var(--text-main); 
+}
+[data-theme="dark"] .dropdown-header { color: var(--text-muted); }
+[data-theme="dark"] .dropdown-divider { border-color: var(--border); }
+
+/* Offcanvas drawers */
+[data-theme="dark"] .offcanvas { 
+  background-color: var(--bg-surface); 
+  border-color: var(--border); 
+}
+[data-theme="dark"] .offcanvas-header { border-color: var(--border); }
+[data-theme="dark"] .offcanvas-body h5 { color: var(--text-main); }
+[data-theme="dark"] .btn-close { filter: invert(1) grayscale(1); }
+
+/* List groups */
+[data-theme="dark"] .list-group-item {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border-color: var(--border);
+}
+
+/* Tables — header strip is now visibly distinct */
+[data-theme="dark"] .table th {
+  background-color: #161616;
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+[data-theme="dark"] .table td { 
+  color: var(--text-main); 
+  border-color: var(--border); 
+}
+[data-theme="dark"] .table tbody tr:hover { 
+  background-color: var(--bg-hover); 
+}
+
+/* Input groups */
+[data-theme="dark"] .input-group-text {
+  background-color: var(--bg-body);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+/* Utility */
+[data-theme="dark"] .text-muted { color: var(--text-muted) !important; }
+
+/* Badges */
+[data-theme="dark"] .badge.pending { background: #4a3812; color: #fbbf24; }
+[data-theme="dark"] .badge.in-progress { background: #1e3a5f; color: #60a5fa; }
+[data-theme="dark"] .badge.completed { background: #1e4d3a; color: #34d399; }
+[data-theme="dark"] .badge.blocked { background: #4a1e1e; color: #f87171; }
+[data-theme="dark"] .badge.low { background: #1a1a1a; color: #d1d5db; }
+[data-theme="dark"] .badge.medium { background: #4a3812; color: #fbbf24; }
+[data-theme="dark"] .badge.high { background: #4a1e1e; color: #f87171; }
+
+/* Alerts */
+[data-theme="dark"] .alert-success { 
+  background-color: #1a3d2e; 
+  color: #34d399; 
+  border: 1px solid #22553d; 
+}
+[data-theme="dark"] .alert-danger { 
+  background-color: #3d1a1a; 
+  color: #f87171; 
+  border: 1px solid #551e1e; 
+}
+
+/* Outline buttons */
+[data-theme="dark"] .btn-outline { 
+  border-color: var(--border); 
+  color: var(--text-main); 
+}
+[data-theme="dark"] .btn-outline:hover { 
+  background-color: var(--bg-hover); 
+  color: var(--text-main); 
+}
+
+/* Pill buttons — raised look instead of sunken */
+[data-theme="dark"] .btn-pill {
+  background-color: var(--bg-hover);
+  border-color: var(--border);
+}
+[data-theme="dark"] .btn-pill:hover {
+  background-color: #333;
+}
+
+/* Landing page in dark */
+[data-theme="dark"] .landing-nav { 
+  background: rgba(10, 10, 10, 0.85); 
+  border-bottom-color: var(--border); 
+}
+[data-theme="dark"] .features-section { background: var(--bg-surface); }
+[data-theme="dark"] .landing-footer { background: var(--bg-surface); }
+[data-theme="dark"] .login-page { background: var(--bg-body); }
+
+/* ==========================================================================
+   7. DARK MODE — CONTRAST FIXES
+   ========================================================================== */
+
+/* Gold primary buttons with dark text (was white on light gray = invisible) */
+[data-theme="dark"] .btn-primary,
+[data-theme="dark"] .btn-login,
+[data-theme="dark"] .btn-primary-custom {
+  background-color: var(--accent);
+  color: #1a1a1a;
+  border-color: var(--accent);
+}
+[data-theme="dark"] .btn-primary:hover,
+[data-theme="dark"] .btn-login:hover,
+[data-theme="dark"] .btn-primary-custom:hover {
+  background-color: #e0c9a8;
+  color: #1a1a1a;
+  border-color: #e0c9a8;
+}
+
+/* Login logo — override inline styles */
+[data-theme="dark"] .login-logo .icon-wrap {
+  background: var(--accent) !important;
+  color: #1a1a1a !important;
+}
+[data-theme="dark"] .login-logo .icon-wrap i {
+  color: #1a1a1a !important;
+}
+
+/* Notification dropdown */
+[data-theme="dark"] .notification-dropdown .dropdown-header {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  border-bottom-color: var(--border);
+}
+[data-theme="dark"] .notification-dropdown .dropdown-item {
+  border-bottom-color: var(--border);
+  color: var(--text-main);
+}
+[data-theme="dark"] .notification-dropdown .dropdown-item:hover {
+  background-color: var(--bg-hover);
+}
+
+/* Delete icon hover — dark red instead of light pink */
+[data-theme="dark"] .btn-icon:hover { 
+  background: #3d1a1a; 
+  color: #f87171; 
+}
+
+/* Add (+) button — dark icon on gold */
+[data-theme="dark"] .btn-add-icon:hover { 
+  background-color: var(--accent); 
+  color: #1a1a1a; 
+}
+
+/* Landing outline CTA */
+[data-theme="dark"] .btn-outline-custom:hover { 
+  background: transparent; 
+  border-color: var(--accent); 
+  color: var(--accent); 
+}
+
+/* Notification badge — dark number on red */
+[data-theme="dark"] .notification-badge { 
+  color: #1a1a1a; 
+  font-weight: 700; 
+}
+
+/* Code tags */
+[data-theme="dark"] code {
+  background-color: #2a2a2a;
+  color: #f472b6;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* Progress bar track */
+[data-theme="dark"] .progress { 
+  background-color: var(--bg-hover); 
+}
+
+/* Custom scrollbar */
+[data-theme="dark"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+[data-theme="dark"] ::-webkit-scrollbar-track { background: var(--bg-body); }
+[data-theme="dark"] ::-webkit-scrollbar-thumb { 
+  background: #3a3a3a; 
+  border-radius: 5px; 
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background: #4a4a4a; }
+
+/* Landing page headers */
+[data-theme="dark"] .feature-card h4,
+[data-theme="dark"] .hero h1 { color: var(--text-main); }
+[data-theme="dark"] .feature-card p,
+[data-theme="dark"] .hero p { color: var(--text-muted); }
+
+/* Stat card icons — accent chip visible on dark card */
+[data-theme="dark"] .stat-header i {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+/* Active sidebar item — warm brown tint with gold text */
+[data-theme="dark"] .nav-item.active {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+/* Menu button hover */
+[data-theme="dark"] .menu-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+/* ==========================================================================
+   8. RESPONSIVE DESIGN
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 768px) {
-  /* App Layout Mobile */
   .sidebar { transform: translateX(-100%); }
   .sidebar.open { transform: translateX(0); }
   .main-wrapper { margin-left: 0; width: 100%; }
@@ -362,11 +639,10 @@ a { text-decoration: none; color: inherit; }
   .top-navbar { padding: 0 20px; }
   .footer-content { flex-direction: column; gap: 12px; text-align: center; }
 
-  /* Landing Page Mobile */
   .landing-nav { padding: 16px 20px; justify-content: space-between; }
   .brand-logo { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; }
   .mobile-toggle { display: block; }
-  
+
   .nav-links {
     position: absolute; top: 100%; left: 0; width: 100%;
     background: white; flex-direction: column; gap: 0; padding: 0;
@@ -375,71 +651,6 @@ a { text-decoration: none; color: inherit; }
   }
   .nav-links.active { max-height: 300px; }
   .nav-links a { padding: 16px 20px; width: 100%; border-bottom: 1px solid var(--border); text-align: left; }
-  
+
   .hero h1 { font-size: 2.5rem; }
-}
-/* ==========================================================================
-   Notification Bell
-   ========================================================================== */
-.nav-icon-btn {
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    font-size: 1.2rem;
-    cursor: pointer;
-    position: relative;
-    padding: 4px;
-    transition: color 0.2s;
-}
-
-.nav-icon-btn:hover {
-    color: var(--text-main);
-}
-
-.notification-badge {
-    position: absolute;
-    top: -2px;
-    right: -4px;
-    background-color: var(--danger);
-    color: white;
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 2px 5px;
-    border-radius: 10px;
-    border: 2px solid var(--bg-body);
-}
-
-.notification-dropdown {
-    width: 300px;
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-lg, 0 10px 25px rgba(0,0,0,0.05));
-    border-radius: var(--radius);
-    padding: 0;
-}
-
-.notification-dropdown .dropdown-header {
-    padding: 12px 20px;
-    font-weight: 600;
-    color: var(--text-main);
-    border-bottom: 1px solid var(--border);
-    background-color: #fafafa;
-    border-radius: var(--radius) var(--radius) 0 0;
-}
-
-.notification-dropdown .dropdown-item {
-    padding: 12px 20px;
-    font-size: 0.9rem;
-    color: var(--text-main);
-    border-bottom: 1px solid #f3f3f3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.notification-dropdown .dropdown-item:hover {
-    background-color: var(--bg-body);
-}
-
-.notification-dropdown .dropdown-divider {
-    margin: 0;
 }

@@ -33,6 +33,22 @@
                 });
             </script>
 
+            <!-- DARK MODE TOGGLE -->
+            <script>
+                document.addEventListener("DOMContentLoaded", function() {
+                    const themeToggle = document.getElementById("themeToggle");
+                    if (themeToggle) {
+                        themeToggle.addEventListener("click", function() {
+                            const html = document.documentElement;
+                            const current = html.getAttribute("data-theme") || "light";
+                            const next = current === "dark" ? "light" : "dark";
+                            html.setAttribute("data-theme", next);
+                            localStorage.setItem("taskflow_theme", next);
+                        });
+                    }
+                });
+            </script>
+
             <!-- Live Search -->
             <script>
                 document.addEventListener("DOMContentLoaded", function() {

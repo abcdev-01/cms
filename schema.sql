@@ -105,3 +105,5 @@ FROM information_schema.columns
 WHERE
     table_name = 'reports'
     AND column_name = 'attachment';
+
+ALTER TABLE users ADD COLUMN avatar VARCHAR(255) DEFAULT NULL;

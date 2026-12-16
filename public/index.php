@@ -34,7 +34,8 @@ $urlMap = [
     'home'          => 'HomeController',
     'logs'          => 'LogController',
     'export'        => 'ExportController',
-    'submit-report' => 'ReportController',   // <-- ADDED
+    'submit-report' => 'ReportController',
+    'profile' => 'ProfileController',  // <-- ADDED
 ];
 
 // Special method mappings for URLs without a second segment
