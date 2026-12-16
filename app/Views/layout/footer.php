@@ -112,6 +112,9 @@
                     }
                 });
             </script>
+            <!-- Shared bulk-action handler (used on Projects, Reports, etc.) -->
+            <script src="<?= BASE_URL ?>js/bulk-actions.js"></script>
+            </body>
             </body>
 
             </html>

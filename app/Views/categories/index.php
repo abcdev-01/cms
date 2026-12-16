@@ -1,11 +1,16 @@
 <?php
 
-/** 
+/**
  * @var array $categories
  * @var string $user_role
  * @var string $csrf_token
  */
 require_once dirname(__DIR__) . '/layout/header.php';
+
+$queryString = $_SERVER['QUERY_STRING'] ?? '';
+$returnUrl = 'categories' . ($queryString ? '?' . $queryString : '');
+$showCheckboxes = ($user_role !== 'Worker');
+$totalCols = $showCheckboxes ? 5 : 3;
 ?>
 
 <?php if (isset($_SESSION['flash'])): ?>
@@ -30,6 +35,12 @@ require_once dirname(__DIR__) . '/layout/header.php';
             <table class="table">
                 <thead>
                     <tr>
+                        <?php if ($showCheckboxes): ?>
+                            <th style="width: 40px;">
+                                <input type="checkbox" id="selectAll" title="Select all"
+                                    style="width: 16px; height: 16px; cursor: pointer; vertical-align: middle;">
+                            </th>
+                        <?php endif; ?>
                         <th>#</th>
                         <th>Category Name</th>
                         <th>Color</th>
@@ -39,11 +50,17 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 <tbody>
                     <?php if (count($categories) === 0): ?>
                         <tr>
-                            <td colspan="<?= $user_role === 'Worker' ? '3' : '4' ?>" class="text-center py-4 text-muted">No categories found.</td>
+                            <td colspan="<?= $totalCols ?>" class="text-center py-4 text-muted">No categories found.</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($categories as $row): ?>
                             <tr>
+                                <?php if ($showCheckboxes): ?>
+                                    <td>
+                                        <input type="checkbox" class="bulk-checkbox" value="<?= $row['category_id'] ?>"
+                                            style="width: 16px; height: 16px; cursor: pointer; vertical-align: middle;">
+                                    </td>
+                                <?php endif; ?>
                                 <td><?= $row['category_id'] ?></td>
                                 <td>
                                     <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:<?= htmlspecialchars($row['color']) ?>;margin-right:8px;"></span>
@@ -54,7 +71,7 @@ require_once dirname(__DIR__) . '/layout/header.php';
                                     <td>
                                         <form method="POST" action="<?= BASE_URL ?>categories/delete/<?= $row['category_id'] ?>" onsubmit="return confirm('Delete this category?')" style="display:inline">
                                             <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
-                                            <button type="submit" class="btn-icon"><i class="bi bi-trash"></i></button>
+                                            <button type="submit" class="btn-icon" title="Delete category"><i class="bi bi-trash"></i></button>
                                         </form>
                                     </td>
                                 <?php endif; ?>
@@ -67,7 +84,28 @@ require_once dirname(__DIR__) . '/layout/header.php';
     </div>
 </div>
 
-<!-- ADD CATEGORY DRAWER -->
+<?php if ($showCheckboxes): ?>
+    <div class="bulk-bar" id="bulkBar" style="display: none;">
+        <span class="bulk-count"><strong id="selectedCount">0</strong> selected</span>
+        <div class="bulk-actions">
+            <button type="button" class="btn btn-sm btn-outline bulk-delete"
+                data-bulk-action="delete"
+                data-confirm="Delete {count} category(ies)? Tasks using these categories will be unlinked. This cannot be undone.">
+                <i class="bi bi-trash"></i> Delete Selected
+            </button>
+            <button type="button" class="btn-icon" id="bulkClearBtn" title="Clear selection">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+    </div>
+
+    <form id="bulkForm" method="POST" action="<?= BASE_URL ?>categories/bulk" style="display: none;">
+        <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
+        <input type="hidden" name="bulk_action" value="">
+        <input type="hidden" name="return_url" value="<?= htmlspecialchars($returnUrl) ?>">
+    </form>
+<?php endif; ?>
+
 <?php if ($user_role !== 'Worker'): ?>
     <div class="offcanvas offcanvas-end" tabindex="-1" id="addCategoryCanvas" style="width: 400px;">
         <div class="offcanvas-header">
@@ -77,17 +115,14 @@ require_once dirname(__DIR__) . '/layout/header.php';
         <div class="offcanvas-body">
             <form method="POST" action="<?= BASE_URL ?>categories">
                 <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
-
                 <div class="mb-3">
                     <label class="form-label">Category Name</label>
-                    <input type="text" name="category_name" class="form-control" placeholder="e.g. Bug, Feature, Enhancement" required>
+                    <input type="text" name="category_name" class="form-control" placeholder="e.g. Bug, Feature" required>
                 </div>
-
                 <div class="mb-4">
                     <label class="form-label">Color</label>
                     <input type="color" name="color" class="form-control form-control-color w-100" value="#c2a578" style="height: 45px;">
                 </div>
-
                 <button type="submit" name="add_category" class="btn btn-primary w-100">Create Category</button>
             </form>
         </div>

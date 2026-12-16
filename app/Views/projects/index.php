@@ -10,6 +10,11 @@
  * @var string $csrf_token
  */
 require_once dirname(__DIR__) . '/layout/header.php';
+
+$queryString = $_SERVER['QUERY_STRING'] ?? '';
+$returnUrl = 'projects' . ($queryString ? '?' . $queryString : '');
+$showCheckboxes = ($user_role !== 'Worker');
+$totalCols = $showCheckboxes ? 8 : 6;
 ?>
 
 <?php if (isset($_SESSION['flash'])): ?>
@@ -29,10 +34,7 @@ require_once dirname(__DIR__) . '/layout/header.php';
 
 <div class="card">
     <div class="card-header">
-        <h5>
-            All Projects
-            <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span>
-        </h5>
+        <h5>All Projects <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span></h5>
         <?php if ($user_role !== 'Worker'): ?>
             <button class="btn-add-icon" data-bs-toggle="offcanvas" data-bs-target="#addProjectCanvas" title="Add Project">
                 <i class="bi bi-plus-lg"></i>
@@ -44,6 +46,12 @@ require_once dirname(__DIR__) . '/layout/header.php';
             <table class="table">
                 <thead>
                     <tr>
+                        <?php if ($showCheckboxes): ?>
+                            <th style="width: 40px;">
+                                <input type="checkbox" id="selectAll" title="Select all"
+                                    style="width: 16px; height: 16px; cursor: pointer; vertical-align: middle;">
+                            </th>
+                        <?php endif; ?>
                         <th>#</th>
                         <th>Project Name</th>
                         <th>Description</th>
@@ -56,13 +64,19 @@ require_once dirname(__DIR__) . '/layout/header.php';
                 <tbody>
                     <?php if (count($projects) === 0): ?>
                         <tr>
-                            <td colspan="<?= $user_role === 'Worker' ? '6' : '7' ?>" class="text-center py-4 text-muted">
+                            <td colspan="<?= $totalCols ?>" class="text-center py-4 text-muted">
                                 <?= !empty($search) ? 'No projects match your search.' : 'No projects found.' ?>
                             </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($projects as $row): ?>
                             <tr>
+                                <?php if ($showCheckboxes): ?>
+                                    <td>
+                                        <input type="checkbox" class="bulk-checkbox" value="<?= $row['project_id'] ?>"
+                                            style="width: 16px; height: 16px; cursor: pointer; vertical-align: middle;">
+                                    </td>
+                                <?php endif; ?>
                                 <td><?= $row['project_id'] ?></td>
                                 <td><strong><?= htmlspecialchars($row['project_name']) ?></strong></td>
                                 <td><?= htmlspecialchars($row['description'] ?: '—') ?></td>
@@ -71,9 +85,9 @@ require_once dirname(__DIR__) . '/layout/header.php';
                                 <td><?= htmlspecialchars($row['creator_name'] ?? 'Unknown') ?></td>
                                 <?php if ($user_role !== 'Worker'): ?>
                                     <td>
-                                        <form method="POST" action="<?= BASE_URL ?>projects/delete/<?= $row['project_id'] ?>" onsubmit="return confirm('Delete this project? All associated tasks will be deleted.')" style="display:inline">
+                                        <form method="POST" action="<?= BASE_URL ?>projects/delete/<?= $row['project_id'] ?>" onsubmit="return confirm('Delete this project? All tasks will be deleted too.')" style="display:inline">
                                             <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
-                                            <button type="submit" class="btn-icon"><i class="bi bi-trash"></i></button>
+                                            <button type="submit" class="btn-icon" title="Delete project"><i class="bi bi-trash"></i></button>
                                         </form>
                                     </td>
                                 <?php endif; ?>
@@ -88,6 +102,28 @@ require_once dirname(__DIR__) . '/layout/header.php';
     </div>
 </div>
 
+<?php if ($showCheckboxes): ?>
+    <div class="bulk-bar" id="bulkBar" style="display: none;">
+        <span class="bulk-count"><strong id="selectedCount">0</strong> selected</span>
+        <div class="bulk-actions">
+            <button type="button" class="btn btn-sm btn-outline bulk-delete"
+                data-bulk-action="delete"
+                data-confirm="Delete {count} project(s)? All tasks in these projects will also be deleted. This cannot be undone.">
+                <i class="bi bi-trash"></i> Delete Selected
+            </button>
+            <button type="button" class="btn-icon" id="bulkClearBtn" title="Clear selection">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+    </div>
+
+    <form id="bulkForm" method="POST" action="<?= BASE_URL ?>projects/bulk" style="display: none;">
+        <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
+        <input type="hidden" name="bulk_action" value="">
+        <input type="hidden" name="return_url" value="<?= htmlspecialchars($returnUrl) ?>">
+    </form>
+<?php endif; ?>
+
 <?php if ($user_role !== 'Worker'): ?>
     <div class="offcanvas offcanvas-end" tabindex="-1" id="addProjectCanvas" style="width: 400px;">
         <div class="offcanvas-header">
@@ -97,28 +133,12 @@ require_once dirname(__DIR__) . '/layout/header.php';
         <div class="offcanvas-body">
             <form method="POST" action="<?= BASE_URL ?>projects">
                 <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
-
-                <div class="mb-3">
-                    <label class="form-label">Project Name</label>
-                    <input type="text" name="project_name" class="form-control" required>
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Description</label>
-                    <textarea name="description" class="form-control" rows="3"></textarea>
-                </div>
-
+                <div class="mb-3"><label class="form-label">Project Name</label><input type="text" name="project_name" class="form-control" required></div>
+                <div class="mb-3"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="3"></textarea></div>
                 <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Start Date</label>
-                        <input type="date" name="start_date" class="form-control">
-                    </div>
-                    <div class="col-md-6 mb-4">
-                        <label class="form-label">End Date</label>
-                        <input type="date" name="end_date" class="form-control">
-                    </div>
+                    <div class="col-md-6 mb-3"><label class="form-label">Start Date</label><input type="date" name="start_date" class="form-control"></div>
+                    <div class="col-md-6 mb-4"><label class="form-label">End Date</label><input type="date" name="end_date" class="form-control"></div>
                 </div>
-
                 <button type="submit" name="add_project" class="btn btn-primary w-100">Create Project</button>
             </form>
         </div>

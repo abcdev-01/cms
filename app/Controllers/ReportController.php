@@ -146,4 +146,47 @@ class ReportController extends Controller
             'csrf_token' => $this->getCsrfToken()
         ]);
     }
+    public function bulk()
+    {
+        if (!isset($_SESSION['user_id'])) $this->redirect('');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('reports');
+        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+            die("CSRF validation failed.");
+        }
+
+        $user_role = $_SESSION['role'];
+        if ($user_role === 'Worker') $this->redirect('reports/submit');
+
+        $action = $_POST['bulk_action'] ?? '';
+        $ids = $_POST['ids'] ?? [];
+        $return_url = $_POST['return_url'] ?? 'reports';
+        if (!preg_match('/^reports(\?[^\s]*)?$/', $return_url)) $return_url = 'reports';
+
+        $ids = array_filter(array_map('intval', (array)$ids), fn($v) => $v > 0);
+        if (empty($ids)) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'No reports selected.'];
+            $this->redirect($return_url);
+        }
+
+        $reportModel = new Report();
+        $count = 0;
+
+        if ($action === 'resolve') {
+            $count = $reportModel->bulkResolve($ids);
+            Logger::log("Bulk Resolved Reports", "{$count} report(s) resolved");
+            $_SESSION['flash'] = ['type' => 'success', 'message' => "Resolved <strong>{$count}</strong> report(s)."];
+        } elseif ($action === 'escalate' && $user_role === 'Manager') {
+            $count = $reportModel->bulkEscalate($ids);
+            Logger::log("Bulk Escalated Reports", "{$count} report(s) escalated to IT");
+            $_SESSION['flash'] = ['type' => 'success', 'message' => "Escalated <strong>{$count}</strong> report(s) to IT."];
+        } elseif ($action === 'delete' && $user_role === 'IT') {
+            $count = $reportModel->bulkDelete($ids);
+            Logger::log("Bulk Deleted Reports", "{$count} report(s) deleted");
+            $_SESSION['flash'] = ['type' => 'success', 'message' => "Deleted <strong>{$count}</strong> report(s)."];
+        } else {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Invalid action or insufficient permissions.'];
+        }
+
+        $this->redirect($return_url);
+    }
 }

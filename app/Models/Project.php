@@ -73,4 +73,14 @@ class Project extends Model
         $stmt = $this->db->prepare("DELETE FROM projects WHERE project_id = ?");
         return $stmt->execute([$id]);
     }
+    public function deleteMany(array $ids): int
+    {
+        if (empty($ids)) return 0;
+        $ids = array_filter(array_map('intval', $ids), fn($v) => $v > 0);
+        if (empty($ids)) return 0;
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("DELETE FROM projects WHERE project_id IN ($placeholders)");
+        $stmt->execute($ids);
+        return $stmt->rowCount();
+    }
 }

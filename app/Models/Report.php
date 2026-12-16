@@ -87,4 +87,36 @@ class Report extends Model
         $stmt = $this->db->prepare("UPDATE reports SET target_role = 'IT' WHERE report_id = ?");
         return $stmt->execute([$id]);
     }
+    public function bulkResolve(array $ids): int
+    {
+        if (empty($ids)) return 0;
+        $ids = array_filter(array_map('intval', $ids), fn($v) => $v > 0);
+        if (empty($ids)) return 0;
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("UPDATE reports SET status = 'Resolved' WHERE report_id IN ($placeholders)");
+        $stmt->execute($ids);
+        return $stmt->rowCount();
+    }
+
+    public function bulkEscalate(array $ids): int
+    {
+        if (empty($ids)) return 0;
+        $ids = array_filter(array_map('intval', $ids), fn($v) => $v > 0);
+        if (empty($ids)) return 0;
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("UPDATE reports SET target_role = 'IT' WHERE report_id IN ($placeholders)");
+        $stmt->execute($ids);
+        return $stmt->rowCount();
+    }
+
+    public function bulkDelete(array $ids): int
+    {
+        if (empty($ids)) return 0;
+        $ids = array_filter(array_map('intval', $ids), fn($v) => $v > 0);
+        if (empty($ids)) return 0;
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("DELETE FROM reports WHERE report_id IN ($placeholders)");
+        $stmt->execute($ids);
+        return $stmt->rowCount();
+    }
 }

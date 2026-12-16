@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Model;
+use PDO;
 
 class Category extends Model
 {
@@ -22,5 +23,15 @@ class Category extends Model
     {
         $stmt = $this->db->prepare("DELETE FROM categories WHERE category_id = ?");
         return $stmt->execute([$id]);
+    }
+
+    public function deleteMany(array $ids): int
+    {
+        $ids = array_filter(array_map('intval', $ids), fn($v) => $v > 0);
+        if (empty($ids)) return 0;
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("DELETE FROM categories WHERE category_id IN ($placeholders)");
+        $stmt->execute(array_values($ids));
+        return $stmt->rowCount();
     }
 }

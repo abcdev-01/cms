@@ -85,4 +85,35 @@ class ProjectController extends Controller
         }
         $this->redirect('projects');
     }
+    public function bulk()
+    {
+        if (!isset($_SESSION['user_id'])) $this->redirect('');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('projects');
+        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+            die("CSRF validation failed.");
+        }
+
+        $user_role = $_SESSION['role'];
+        if ($user_role === 'Worker') {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Workers cannot perform bulk actions.'];
+            $this->redirect('projects');
+        }
+
+        $action = $_POST['bulk_action'] ?? '';
+        $ids = $_POST['ids'] ?? [];
+        $return_url = $_POST['return_url'] ?? 'projects';
+        if (!preg_match('/^projects(\?[^\s]*)?$/', $return_url)) $return_url = 'projects';
+
+        $ids = array_filter(array_map('intval', (array)$ids), fn($v) => $v > 0);
+        if (empty($ids) || $action !== 'delete') {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'No projects selected or invalid action.'];
+            $this->redirect($return_url);
+        }
+
+        $projectModel = new Project();
+        $count = $projectModel->deleteMany($ids);
+        Logger::log("Bulk Deleted Projects", "{$count} project(s) deleted");
+        $_SESSION['flash'] = ['type' => 'success', 'message' => "Deleted <strong>{$count}</strong> project(s) and their tasks."];
+        $this->redirect($return_url);
+    }
 }
