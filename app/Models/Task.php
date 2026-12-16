@@ -49,10 +49,6 @@ class Task extends Model
         return $data;
     }
 
-    /**
-     * Build WHERE clause for date filters.
-     * Returns [sqlFragment, params] or [null, []] if no filter.
-     */
     private function buildDateFilter(string $filter): array
     {
         switch ($filter) {
@@ -75,7 +71,6 @@ class Task extends Model
     {
         $where = [];
         $params = [];
-
         if ($role === 'Worker') {
             $where[] = 't.assigned_to = ?';
             $params[] = $userId;
@@ -90,7 +85,6 @@ class Task extends Model
             $where[] = $dateSql;
             $params = array_merge($params, $dateParams);
         }
-
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
         $sql = "SELECT t.*, p.project_name, c.category_name, c.color, u.full_name AS assigned_name
                 FROM tasks t
@@ -109,7 +103,6 @@ class Task extends Model
     {
         $where = [];
         $params = [];
-
         if ($role === 'Worker') {
             $where[] = 't.assigned_to = ?';
             $params[] = $userId;
@@ -124,7 +117,6 @@ class Task extends Model
             $where[] = $dateSql;
             $params = array_merge($params, $dateParams);
         }
-
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
         $sql = "SELECT COUNT(*) FROM tasks t
                 LEFT JOIN projects p ON t.project_id = p.project_id
@@ -136,35 +128,26 @@ class Task extends Model
         return (int) $stmt->fetchColumn();
     }
 
-    /**
-     * Returns counts for filter chips: overdue, today, week, month
-     */
     public function getFilterCounts(string $role, int $userId): array
     {
         $counts = ['overdue' => 0, 'today' => 0, 'week' => 0, 'month' => 0, 'all' => 0];
-
         $baseWhere = ($role === 'Worker') ? 'WHERE assigned_to = ?' : '';
         $baseParams = ($role === 'Worker') ? [$userId] : [];
-
-        // ALL
         $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks $baseWhere");
         $stmt->execute($baseParams);
         $counts['all'] = (int) $stmt->fetchColumn();
-
         $filters = [
             'overdue' => "due_date IS NOT NULL AND due_date < CURRENT_DATE AND status NOT IN ('Completed')",
             'today'   => "due_date = CURRENT_DATE",
             'week'    => "due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days'",
             'month'   => "due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '30 days'",
         ];
-
         foreach ($filters as $key => $cond) {
             $whereSql = ($role === 'Worker') ? "WHERE assigned_to = ? AND ($cond)" : "WHERE ($cond)";
             $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks $whereSql");
             $stmt->execute($baseParams);
             $counts[$key] = (int) $stmt->fetchColumn();
         }
-
         return $counts;
     }
 
@@ -180,6 +163,7 @@ class Task extends Model
     {
         return $this->db->query("SELECT user_id, full_name FROM users WHERE role = 'Worker' ORDER BY full_name")->fetchAll();
     }
+
     public function findWithDetails(int $id): array|false
     {
         $stmt = $this->db->prepare("
@@ -196,7 +180,6 @@ class Task extends Model
         return $stmt->fetch();
     }
 
-
     public function create(array $data): bool
     {
         $this->db->beginTransaction();
@@ -206,7 +189,6 @@ class Task extends Model
             $recurrence_interval = 1;
             $recurrence_end = null;
             $next_recurrence = null;
-
             if ($is_recurring) {
                 $recurrence_type = $data['recurrence_type'] ?? 'weekly';
                 $recurrence_interval = max(1, (int)($data['recurrence_interval'] ?? 1));
@@ -215,7 +197,6 @@ class Task extends Model
                 $data['due_date'] = $first_due;
                 $next_recurrence = $this->calculateNextDate($first_due, $recurrence_type, $recurrence_interval);
             }
-
             $stmt = $this->db->prepare("
                 INSERT INTO tasks (task_title, description, project_id, category_id, assigned_to, priority, status, due_date, created_by, is_recurring, recurrence_type, recurrence_interval, recurrence_end_date, next_recurrence_date)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -236,19 +217,36 @@ class Task extends Model
                 $recurrence_end,
                 $next_recurrence
             ]);
-
             $task_id = $this->db->lastInsertId();
-            $prog_note = $is_recurring
-                ? "Recurring task created (repeats {$recurrence_type} every {$recurrence_interval})"
-                : "Task created";
+            $prog_note = $is_recurring ? "Recurring task created (repeats {$recurrence_type} every {$recurrence_interval})" : "Task created";
             $prog = $this->db->prepare("INSERT INTO task_progress (task_id, status, notes) VALUES (?, ?, ?)");
             $prog->execute([$task_id, $data['status'], $prog_note]);
-
             $this->db->commit();
             return true;
         } catch (\Exception $e) {
             $this->db->rollBack();
             error_log("Task create error: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Bulk status update — used by TaskController::bulk()
+     * Also records a task_progress entry so the change is tracked.
+     */
+    public function updateStatus(int $id, string $status, string $note = 'Bulk status update'): bool
+    {
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare("UPDATE tasks SET status = ? WHERE task_id = ?");
+            $stmt->execute([$status, $id]);
+            $prog = $this->db->prepare("INSERT INTO task_progress (task_id, status, notes) VALUES (?, ?, ?)");
+            $prog->execute([$id, $status, $note]);
+            $this->db->commit();
+            return true;
+        } catch (\Exception $e) {
+            $this->db->rollBack();
+            error_log("Task updateStatus error: " . $e->getMessage());
             return false;
         }
     }
@@ -265,15 +263,12 @@ class Task extends Model
         ");
         $stmt->execute([$today, $today]);
         $dueTasks = $stmt->fetchAll();
-
         $createdCount = 0;
-
         foreach ($dueTasks as $parent) {
             $iterations = 0;
             $next = $parent['next_recurrence_date'];
             $endDate = $parent['recurrence_end_date'];
             $stopped = false;
-
             while ($next <= $today && $iterations < 30) {
                 $this->createInstance($parent, $next);
                 $createdCount++;

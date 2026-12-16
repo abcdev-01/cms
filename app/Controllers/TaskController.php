@@ -97,7 +97,6 @@ class TaskController extends Controller
         $tasks = $taskModel->getTasksPaginated($user_role, $userId, $perPage, $offset, $search, $dateFilter);
         $filterCounts = $taskModel->getFilterCounts($user_role, $userId);
 
-        // Comment counts for the visible tasks
         $taskIds = array_column($tasks, 'task_id');
         $commentModel = new TaskComment();
         $commentCounts = $commentModel->countsForTasks($taskIds);
@@ -126,29 +125,23 @@ class TaskController extends Controller
         ]);
     }
 
-    public function view($id = null)
+    public function show($id = null)
     {
         if (!isset($_SESSION['user_id']) || !$id) $this->redirect('tasks');
-
         $user_role = $_SESSION['role'];
         $userId = $_SESSION['user_id'];
         $taskModel = new Task();
         $commentModel = new TaskComment();
-
         $task = $taskModel->findWithDetails((int)$id);
         if (!$task) {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Task not found.'];
             $this->redirect('tasks');
         }
-
-        // Data segregation — workers can only view their own tasks
         if ($user_role === 'Worker' && (int)$task['assigned_to'] !== $userId) {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'You do not have access to this task.'];
             $this->redirect('tasks');
         }
-
         $comments = $commentModel->getByTask((int)$id);
-
         $this->view('tasks/view', [
             'task' => $task,
             'comments' => $comments,
@@ -162,15 +155,13 @@ class TaskController extends Controller
     public function addComment($id = null)
     {
         if (!isset($_SESSION['user_id']) || !$id) $this->redirect('tasks');
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('tasks/view/' . $id);
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('tasks/show/' . $id);
         if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
             die("CSRF validation failed.");
         }
-
         $user_role = $_SESSION['role'];
         $userId = $_SESSION['user_id'];
         $taskModel = new Task();
-
         $task = $taskModel->findWithDetails((int)$id);
         if (!$task) {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Task not found.'];
@@ -180,13 +171,11 @@ class TaskController extends Controller
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Access denied.'];
             $this->redirect('tasks');
         }
-
         $text = trim($_POST['comment_text'] ?? '');
         if ($text === '') {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Comment cannot be empty.'];
-            $this->redirect('tasks/view/' . $id);
+            $this->redirect('tasks/show/' . $id);
         }
-
         $commentModel = new TaskComment();
         if ($commentModel->add((int)$id, $userId, $text)) {
             Logger::log("Added Task Comment", "Task #{$id}: " . substr($text, 0, 60));
@@ -194,7 +183,7 @@ class TaskController extends Controller
         } else {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to add comment.'];
         }
-        $this->redirect('tasks/view/' . $id);
+        $this->redirect('tasks/show/' . $id);
     }
 
     public function deleteComment($commentId = null)
@@ -204,28 +193,89 @@ class TaskController extends Controller
         if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
             die("CSRF validation failed.");
         }
-
         $commentModel = new TaskComment();
         $comment = $commentModel->findById((int)$commentId);
         if (!$comment) {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Comment not found.'];
             $this->redirect('tasks');
         }
-
         $user_role = $_SESSION['role'];
         $userId = $_SESSION['user_id'];
-
-        // Only the author or an IT admin can delete
         if ($user_role !== 'IT' && (int)$comment['user_id'] !== $userId) {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'You can only delete your own comments.'];
-            $this->redirect('tasks/view/' . $comment['task_id']);
+            $this->redirect('tasks/show/' . $comment['task_id']);
         }
-
         if ($commentModel->delete((int)$commentId)) {
             Logger::log("Deleted Task Comment", "Comment ID: {$commentId}");
             $_SESSION['flash'] = ['type' => 'success', 'message' => 'Comment deleted.'];
         }
-        $this->redirect('tasks/view/' . $comment['task_id']);
+        $this->redirect('tasks/show/' . $comment['task_id']);
+    }
+
+    /**
+     * BULK ACTIONS
+     * URL: /tasks/bulk
+     * POST: csrf_token, bulk_action (complete|in_progress|delete), task_ids[], return_url
+     */
+    public function bulk()
+    {
+        if (!isset($_SESSION['user_id'])) $this->redirect('');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('tasks');
+        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+            die("CSRF validation failed.");
+        }
+
+        $user_role = $_SESSION['role'];
+        $action = $_POST['bulk_action'] ?? '';
+        $task_ids = $_POST['task_ids'] ?? [];
+        $return_url = $_POST['return_url'] ?? 'tasks';
+
+        // Sanitize return URL — must start with "tasks"
+        if (!preg_match('/^tasks(\?[^\s]*)?$/', $return_url)) {
+            $return_url = 'tasks';
+        }
+
+        // Role check — Workers can't bulk anything
+        if ($user_role === 'Worker') {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Workers cannot perform bulk actions.'];
+            $this->redirect($return_url);
+        }
+
+        if (empty($task_ids) || !is_array($task_ids) || !in_array($action, ['complete', 'in_progress', 'delete'], true)) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'No tasks selected or invalid action.'];
+            $this->redirect($return_url);
+        }
+
+        $task_ids = array_filter(array_map('intval', $task_ids), fn($v) => $v > 0);
+        if (empty($task_ids)) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'No valid task IDs provided.'];
+            $this->redirect($return_url);
+        }
+
+        $taskModel = new Task();
+        $count = 0;
+
+        if ($action === 'delete') {
+            foreach ($task_ids as $id) {
+                if ($taskModel->delete($id)) $count++;
+            }
+            Logger::log("Bulk Deleted Tasks", "{$count} task(s) deleted");
+            $_SESSION['flash'] = ['type' => 'success', 'message' => "Deleted <strong>{$count}</strong> task(s)."];
+        } elseif ($action === 'complete') {
+            foreach ($task_ids as $id) {
+                if ($taskModel->updateStatus($id, 'Completed', 'Bulk status update by ' . ($_SESSION['full_name'] ?? 'user'))) $count++;
+            }
+            Logger::log("Bulk Completed Tasks", "{$count} task(s) marked Completed");
+            $_SESSION['flash'] = ['type' => 'success', 'message' => "Marked <strong>{$count}</strong> task(s) as Completed."];
+        } elseif ($action === 'in_progress') {
+            foreach ($task_ids as $id) {
+                if ($taskModel->updateStatus($id, 'In Progress', 'Bulk status update by ' . ($_SESSION['full_name'] ?? 'user'))) $count++;
+            }
+            Logger::log("Bulk In Progress", "{$count} task(s) marked In Progress");
+            $_SESSION['flash'] = ['type' => 'success', 'message' => "Marked <strong>{$count}</strong> task(s) as In Progress."];
+        }
+
+        $this->redirect($return_url);
     }
 
     public function delete($id = null)
