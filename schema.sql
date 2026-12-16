@@ -109,3 +109,9 @@ WHERE
 ALTER TABLE users ADD COLUMN avatar VARCHAR(255) DEFAULT NULL;
 
 ALTER TABLE users ADD COLUMN theme VARCHAR(10) DEFAULT 'light';
+
+SELECT column_name, column_default
+FROM information_schema.columns
+WHERE
+    table_name = 'users'
+    AND column_name = 'theme';

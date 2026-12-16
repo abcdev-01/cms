@@ -25,36 +25,21 @@ class User extends Model
     public function getUsersForRole(string $role): array
     {
         if ($role === 'IT') {
-            return $this->db->query("
-                SELECT user_id, full_name, email, role, created_at
-                FROM users
-                ORDER BY user_id DESC
-            ")->fetchAll();
-        } else {
-            return $this->db->query("
-                SELECT user_id, full_name, email, role, created_at
-                FROM users
-                WHERE role = 'Worker'
-                ORDER BY user_id DESC
-            ")->fetchAll();
+            return $this->db->query("SELECT user_id, full_name, email, role, created_at FROM users ORDER BY user_id DESC")->fetchAll();
         }
+        return $this->db->query("SELECT user_id, full_name, email, role, created_at FROM users WHERE role = 'Worker' ORDER BY user_id DESC")->fetchAll();
     }
 
     public function getCountForRole(string $role, ?string $search = null): int
     {
         $where = [];
         $params = [];
-
-        if ($role !== 'IT') {
-            $where[] = "role = 'Worker'";
-        }
-
+        if ($role !== 'IT') $where[] = "role = 'Worker'";
         if ($search !== null && trim($search) !== '') {
             $like = '%' . trim($search) . '%';
             $where[] = "(full_name ILIKE ? OR email ILIKE ? OR role ILIKE ?)";
             $params = [$like, $like, $like];
         }
-
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
         $stmt = $this->db->prepare("SELECT COUNT(*) FROM users $whereSql");
         $stmt->execute($params);
@@ -65,17 +50,12 @@ class User extends Model
     {
         $where = [];
         $params = [];
-
-        if ($role !== 'IT') {
-            $where[] = "role = 'Worker'";
-        }
-
+        if ($role !== 'IT') $where[] = "role = 'Worker'";
         if ($search !== null && trim($search) !== '') {
             $like = '%' . trim($search) . '%';
             $where[] = "(full_name ILIKE ? OR email ILIKE ? OR role ILIKE ?)";
             $params = [$like, $like, $like];
         }
-
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
         $sql = "SELECT user_id, full_name, email, role, created_at FROM users $whereSql ORDER BY user_id DESC LIMIT " . intval($limit) . " OFFSET " . intval($offset);
         $stmt = $this->db->prepare($sql);
@@ -86,10 +66,7 @@ class User extends Model
     public function createUser(array $data): bool
     {
         try {
-            $stmt = $this->db->prepare("
-                INSERT INTO users (full_name, email, password, role)
-                VALUES (?, ?, ?, ?)
-            ");
+            $stmt = $this->db->prepare("INSERT INTO users (full_name, email, password, role) VALUES (?, ?, ?, ?)");
             return $stmt->execute([
                 $data['full_name'],
                 $data['email'],

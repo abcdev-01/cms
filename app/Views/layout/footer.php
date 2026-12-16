@@ -50,16 +50,21 @@
                 });
             </script>
 
-            <!-- Theme Toggle -->
+            <!-- Theme Toggle (persists to DB) -->
             <script>
                 document.addEventListener("DOMContentLoaded", function() {
                     const themeToggle = document.getElementById("themeToggle");
                     if (!themeToggle) return;
+
                     themeToggle.addEventListener("click", function() {
                         const html = document.documentElement;
                         const current = html.getAttribute("data-theme") || "light";
                         const next = current === "dark" ? "light" : "dark";
+
+                        // Apply immediately
                         html.setAttribute("data-theme", next);
+
+                        // Save to DB — keepalive ensures it completes even on navigation
                         if (window.TASKFLOW && window.TASKFLOW.loggedIn) {
                             const payload = new URLSearchParams({
                                 theme: next,
@@ -72,9 +77,39 @@
                                 },
                                 body: payload.toString(),
                                 keepalive: true
+                            }).then(r => {
+                                if (!r.ok) console.error("Theme save failed:", r.status);
                             }).catch(e => console.error("Theme save error:", e));
                         }
                     });
+                });
+            </script>
+
+            <!-- Auto-submit search (live) -->
+            <script>
+                document.addEventListener("DOMContentLoaded", function() {
+                    const searchForm = document.querySelector(".search-box");
+                    if (!searchForm) return;
+                    const searchInput = searchForm.querySelector('input[name="q"]');
+                    if (!searchInput) return;
+
+                    let timer;
+                    searchInput.addEventListener("input", function() {
+                        clearTimeout(timer);
+                        timer = setTimeout(function() {
+                            searchForm.submit();
+                        }, 400);
+                    });
+
+                    searchForm.addEventListener("submit", function() {
+                        clearTimeout(timer);
+                    });
+
+                    if (searchInput.value && searchInput.value.length > 0) {
+                        searchInput.focus();
+                        const len = searchInput.value.length;
+                        searchInput.setSelectionRange(len, len);
+                    }
                 });
             </script>
             </body>

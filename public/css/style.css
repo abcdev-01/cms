@@ -858,3 +858,14 @@ a { text-decoration: none; color: inherit; }
   color: #1a1a1a;
   border-color: var(--accent);
 }
+
+/* Sidebar brand as clickable link */
+a.sidebar-brand {
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+a.sidebar-brand:hover {
+    opacity: 0.7;
+}

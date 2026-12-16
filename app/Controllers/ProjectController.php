@@ -16,6 +16,7 @@ class ProjectController extends Controller
         $user_role = $_SESSION['role'];
         $projectModel = new Project();
 
+        // Handle Add Project
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_project']) && $user_role !== 'Worker') {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -38,6 +39,7 @@ class ProjectController extends Controller
             $this->redirect('projects');
         }
 
+        // Pagination + Search
         $perPage = 15;
         $page = max(1, (int)($_GET['page'] ?? 1));
         $search = trim($_GET['q'] ?? '');
@@ -63,18 +65,24 @@ class ProjectController extends Controller
 
     public function delete($id = null)
     {
-        if (!isset($_SESSION['user_id']) || $_SESSION['role'] === 'Worker') $this->redirect('projects');
+        if (!isset($_SESSION['user_id']) || $_SESSION['role'] === 'Worker') {
+            $this->redirect('projects');
+        }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && $id) {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
             }
+
             $projectModel = new Project();
             if ($projectModel->delete((int)$id)) {
                 Logger::log("Deleted Project", "Project ID: " . $id);
                 $_SESSION['flash'] = ['type' => 'success', 'message' => 'Project deleted.'];
+            } else {
+                $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to delete project.'];
             }
             $this->redirect('projects');
         }
+        $this->redirect('projects');
     }
 }

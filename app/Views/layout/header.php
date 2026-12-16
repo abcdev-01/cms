@@ -64,12 +64,8 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $csrf_token = $_SESSION['csrf_token'];
 
-// === SEARCH BOX VISIBILITY ===
-// Only show search on pages that have searchable tables
 $searchable_pages = ['projects', 'tasks', 'users', 'reports', 'logs'];
 $show_search = $is_logged_in && in_array($active_page ?? '', $searchable_pages);
-
-// Path for the search form action (strips any existing query)
 $current_path = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
 ?>
 <!DOCTYPE html>
@@ -96,9 +92,9 @@ $current_path = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
 <body>
     <div class="app-wrapper">
         <aside class="sidebar" id="sidebar">
-            <div class="sidebar-brand">
+            <a href="<?= BASE_URL ?>dashboard" class="sidebar-brand" style="text-decoration: none; color: inherit; cursor: pointer;">
                 <i class="bi bi-hexagon-fill"></i> TaskFlow
-            </div>
+            </a>
 
             <nav class="sidebar-nav">
                 <?php if ($is_logged_in): ?>
