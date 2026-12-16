@@ -138,4 +138,5 @@ require_once dirname(__DIR__) . '/layout/header.php';
         </div>
     </div>
 </div>
-<?php require_once dirname(__DIR__) . '/layout/footer.php'; ?>
+
+<?php require_once dirname(__DIR__) . '/layout/footer.php';
