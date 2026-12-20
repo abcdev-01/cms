@@ -85,8 +85,12 @@ $totalCols = $showCheckboxes ? 10 : 8;
             <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span>
         </h5>
         <div class="d-flex gap-2 align-items-center">
+            <a href="<?= BASE_URL ?>export/csvTasks<?= !empty($_SERVER['QUERY_STRING']) ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '' ?>"
+                class="btn btn-outline btn-sm" title="Export to CSV (opens in Excel)">
+                <i class="bi bi-file-earmark-spreadsheet"></i> CSV
+            </a>
             <a href="<?= BASE_URL ?>export/tasks" class="btn btn-outline btn-sm" title="Export to PDF">
-                <i class="bi bi-file-pdf"></i> Export PDF
+                <i class="bi bi-file-pdf"></i> PDF
             </a>
             <?php if ($user_role !== 'Worker'): ?>
                 <button class="btn-add-icon" data-bs-toggle="offcanvas" data-bs-target="#addTaskCanvas" title="Add Task">

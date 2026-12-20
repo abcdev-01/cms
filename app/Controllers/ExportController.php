@@ -4,10 +4,16 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Database;
+use App\Models\Task;
+use App\Models\Report;
 use Dompdf\Dompdf;
 
 class ExportController extends Controller
 {
+
+    /* ======================================================================
+       PDF EXPORTS (existing)
+       ====================================================================== */
 
     public function tasks()
     {
@@ -44,7 +50,6 @@ class ExportController extends Controller
         $html .= '<tr style="background:#f4efe8;">';
         $html .= '<th>Task</th><th>Project</th><th>Assigned To</th><th>Priority</th><th>Status</th><th>Due Date</th>';
         $html .= '</tr>';
-
         foreach ($tasks as $t) {
             $html .= '<tr>';
             $html .= '<td>' . htmlspecialchars($t['task_title']) . '</td>';
@@ -71,12 +76,11 @@ class ExportController extends Controller
 
         $db = Database::getInstance();
         $user_role = $_SESSION['role'];
-
         $stmt = $db->prepare("
             SELECT r.*, u.full_name AS sender 
             FROM reports r 
             LEFT JOIN users u ON r.user_id = u.user_id 
-            WHERE r.target_role = ? 
+            WHERE LOWER(r.target_role) = LOWER(?) 
             ORDER BY r.created_at DESC
         ");
         $stmt->execute([$user_role]);
@@ -86,7 +90,6 @@ class ExportController extends Controller
         $html .= '<p>Generated on: ' . date('F j, Y g:i A') . '</p>';
         $html .= '<table border="1" cellpadding="8" cellspacing="0" style="width:100%; border-collapse: collapse; font-size: 12px;">';
         $html .= '<tr style="background:#f4efe8;"><th>From</th><th>Subject</th><th>Message</th><th>Status</th><th>Date</th></tr>';
-
         foreach ($reports as $r) {
             $html .= '<tr>';
             $html .= '<td>' . htmlspecialchars($r['sender'] ?? 'Unknown') . '</td>';
@@ -104,5 +107,127 @@ class ExportController extends Controller
         $dompdf->render();
         $dompdf->stream("taskflow_reports_" . date('Y-m-d') . ".pdf", ["Attachment" => true]);
         exit;
+    }
+
+    /* ======================================================================
+       CSV EXPORTS (new)
+       ====================================================================== */
+
+    public function csvTasks()
+    {
+        if (!isset($_SESSION['user_id'])) $this->redirect('');
+
+        $user_role = $_SESSION['role'];
+        $userId = $_SESSION['user_id'];
+
+        // Honour current search + filter, but ignore pagination (export all matching)
+        $search = trim($_GET['q'] ?? '');
+        $dateFilter = trim($_GET['filter'] ?? '');
+        $allowedFilters = ['overdue', 'today', 'week', 'month', 'no_due'];
+        if (!in_array($dateFilter, $allowedFilters, true)) $dateFilter = '';
+
+        $taskModel = new Task();
+        $total = $taskModel->getTaskCount($user_role, $userId, $search, $dateFilter);
+        $tasks = $taskModel->getTasksPaginated($user_role, $userId, $total ?: 1, 0, $search, $dateFilter);
+
+        $filename = 'taskflow_tasks_' . date('Y-m-d_His') . '.csv';
+        $this->sendCsvHeaders($filename);
+
+        $out = fopen('php://output', 'w');
+        // UTF-8 BOM so Excel opens Unicode correctly
+        fwrite($out, "\xEF\xBB\xBF");
+
+        // Header row
+        fputcsv($out, [
+            'ID',
+            'Title',
+            'Description',
+            'Project',
+            'Category',
+            'Assigned To',
+            'Priority',
+            'Status',
+            'Due Date',
+            'Recurring',
+            'Created At'
+        ]);
+
+        foreach ($tasks as $t) {
+            fputcsv($out, [
+                $t['task_id'],
+                $t['task_title'],
+                $t['description'] ?? '',
+                $t['project_name'] ?? '',
+                $t['category_name'] ?? '',
+                $t['assigned_name'] ?? 'Unassigned',
+                $t['priority'],
+                $t['status'],
+                $t['due_date'] ?? '',
+                !empty($t['is_recurring']) ? 'Yes' : 'No',
+                $t['created_at'] ?? '',
+            ]);
+        }
+
+        fclose($out);
+        exit;
+    }
+
+    public function csvReports()
+    {
+        if (!isset($_SESSION['user_id'])) $this->redirect('');
+        if ($_SESSION['role'] === 'Worker') $this->redirect('dashboard');
+
+        $user_role = $_SESSION['role'];
+        $search = trim($_GET['q'] ?? '');
+
+        $reportModel = new Report();
+        $total = $reportModel->getInboxCount($user_role, $search);
+        $reports = $reportModel->getInboxPaginated($user_role, $total ?: 1, 0, $search);
+
+        $filename = 'taskflow_reports_' . date('Y-m-d_His') . '.csv';
+        $this->sendCsvHeaders($filename);
+
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+
+        fputcsv($out, [
+            'ID',
+            'From',
+            'Subject',
+            'Message',
+            'Attachment',
+            'Target Role',
+            'Status',
+            'Created At'
+        ]);
+
+        foreach ($reports as $r) {
+            fputcsv($out, [
+                $r['report_id'],
+                $r['sender_name'] ?? 'Unknown',
+                $r['subject'],
+                $r['message'],
+                !empty($r['attachment']) ? $r['attachment'] : '',
+                $r['target_role'],
+                $r['status'],
+                $r['created_at'] ?? '',
+            ]);
+        }
+
+        fclose($out);
+        exit;
+    }
+
+    /**
+     * Sends HTTP headers for CSV download.
+     */
+    private function sendCsvHeaders(string $filename): void
+    {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+        // Prevent Apache/proxy from corrupting output
+        if (ob_get_level()) ob_end_clean();
     }
 }

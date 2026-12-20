@@ -33,9 +33,15 @@ $returnUrl = 'reports' . ($queryString ? '?' . $queryString : '');
 <div class="card">
     <div class="card-header">
         <h5>Inbox <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span></h5>
-        <a href="<?= BASE_URL ?>export/reports" class="btn btn-outline btn-sm" title="Export to PDF">
-            <i class="bi bi-file-pdf"></i> Export PDF
-        </a>
+        <div class="d-flex gap-2">
+            <a href="<?= BASE_URL ?>export/csvReports<?= !empty($_SERVER['QUERY_STRING']) ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '' ?>"
+                class="btn btn-outline btn-sm" title="Export to CSV (opens in Excel)">
+                <i class="bi bi-file-earmark-spreadsheet"></i> CSV
+            </a>
+            <a href="<?= BASE_URL ?>export/reports" class="btn btn-outline btn-sm" title="Export to PDF">
+                <i class="bi bi-file-pdf"></i> PDF
+            </a>
+        </div>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
