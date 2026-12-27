@@ -6,6 +6,7 @@
  * @var int $page
  * @var int $totalPages
  * @var string $search
+ * @var bool $showOld
  * @var string $user_role
  * @var string $csrf_token
  */
@@ -13,6 +14,12 @@ require_once dirname(__DIR__) . '/layout/header.php';
 
 $queryString = $_SERVER['QUERY_STRING'] ?? '';
 $returnUrl = 'reports' . ($queryString ? '?' . $queryString : '');
+
+// Build CSV URL preserving search + show_old
+$csvParams = [];
+if (!empty($_GET['q'])) $csvParams['q'] = $_GET['q'];
+if (!empty($_GET['show_old'])) $csvParams['show_old'] = '1';
+$csvQuery = $csvParams ? '?' . http_build_query($csvParams) : '';
 ?>
 
 <?php if (isset($_SESSION['flash'])): ?>
@@ -30,15 +37,29 @@ $returnUrl = 'reports' . ($queryString ? '?' . $queryString : '');
     </div>
 <?php endif; ?>
 
+<!-- SHOW OLD RESOLVED FILTER CHIPS -->
+<div class="filter-chips">
+    <a href="<?= BASE_URL ?>reports<?= !empty($_GET['q']) ? '?q=' . urlencode($_GET['q']) : '' ?>"
+        class="filter-chip <?= empty($showOld) ? 'active' : '' ?>">
+        <i class="bi bi-inbox"></i> Active
+    </a>
+    <a href="<?= BASE_URL ?>reports?show_old=1<?= !empty($_GET['q']) ? '&q=' . urlencode($_GET['q']) : '' ?>"
+        class="filter-chip <?= !empty($showOld) ? 'active' : '' ?>">
+        <i class="bi bi-archive"></i> Show All
+    </a>
+</div>
+
+<?php if (empty($showOld)): ?>
+    <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 16px;">
+        <i class="bi bi-info-circle"></i> Resolved reports older than <strong>90 days</strong> are hidden.
+        <a href="<?= BASE_URL ?>reports?show_old=1" style="color: var(--accent); text-decoration: underline;">Show all</a>
+    </p>
+<?php endif; ?>
+
 <div class="card">
     <div class="card-header">
         <h5>Inbox <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span></h5>
         <div class="d-flex gap-2">
-            <?php
-            $csvParams = [];
-            if (!empty($_GET['q'])) $csvParams['q'] = $_GET['q'];
-            $csvQuery = $csvParams ? '?' . http_build_query($csvParams) : '';
-            ?>
             <a href="<?= BASE_URL ?>csv/reports<?= htmlspecialchars($csvQuery) ?>"
                 class="btn btn-outline btn-sm" title="Export to CSV (opens in Excel)">
                 <i class="bi bi-file-earmark-spreadsheet"></i> CSV
@@ -68,7 +89,14 @@ $returnUrl = 'reports' . ($queryString ? '?' . $queryString : '');
                     <?php if (count($reports) === 0): ?>
                         <tr>
                             <td colspan="6" class="text-center py-4 text-muted">
-                                <?= !empty($search) ? 'No reports match your search.' : 'Your inbox is empty.' ?>
+                                <?php if (!empty($search)): ?>
+                                    No reports match your search.
+                                <?php elseif (!empty($showOld)): ?>
+                                    No reports at all.
+                                <?php else: ?>
+                                    No active reports.
+                                    <a href="<?= BASE_URL ?>reports?show_old=1" style="color: var(--accent); text-decoration: underline; margin-left: 4px;">Show all reports</a>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php else: ?>

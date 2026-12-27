@@ -3,6 +3,7 @@
 /**
  * @var array $task
  * @var array $comments
+ * @var array $attachments
  * @var string $user_role
  * @var string $csrf_token
  */
@@ -10,6 +11,35 @@ require_once dirname(__DIR__) . '/layout/header.php';
 
 $isOverdue = $task['due_date'] && strtotime($task['due_date']) < strtotime(date('Y-m-d')) && strtolower($task['status']) !== 'completed';
 $currentUserId = $_SESSION['user_id'] ?? 0;
+
+// Helper: format file size
+function fmtSize($bytes)
+{
+    if ($bytes < 1024) return $bytes . ' B';
+    if ($bytes < 1048576) return round($bytes / 1024, 1) . ' KB';
+    return round($bytes / 1048576, 2) . ' MB';
+}
+
+// Helper: pick icon based on extension
+function fileIcon($name)
+{
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    $map = [
+        'pdf' => 'bi-file-earmark-pdf',
+        'doc' => 'bi-file-earmark-word',
+        'docx' => 'bi-file-earmark-word',
+        'xls' => 'bi-file-earmark-excel',
+        'xlsx' => 'bi-file-earmark-excel',
+        'zip' => 'bi-file-earmark-zip',
+        'jpg' => 'bi-file-earmark-image',
+        'jpeg' => 'bi-file-earmark-image',
+        'png' => 'bi-file-earmark-image',
+        'gif' => 'bi-file-earmark-image',
+        'webp' => 'bi-file-earmark-image',
+        'txt' => 'bi-file-earmark-text',
+    ];
+    return $map[$ext] ?? 'bi-file-earmark';
+}
 ?>
 
 <?php if (isset($_SESSION['flash'])): ?>
@@ -34,10 +64,14 @@ $currentUserId = $_SESSION['user_id'] ?? 0;
                 <span class="text-muted" style="font-weight: 400;">#<?= $task['task_id'] ?></span>
                 <?= htmlspecialchars($task['task_title']) ?>
                 <?php if (!empty($task['is_recurring'])): ?>
-                    <i class="bi bi-arrow-repeat" title="Recurring: <?= htmlspecialchars($task['recurrence_type'] ?? '') ?> every <?= (int)($task['recurrence_interval'] ?? 1) ?>" style="color: var(--accent); font-size: 0.9rem;"></i>
+                    <i class="bi bi-arrow-repeat" title="Recurring" style="color: var(--accent); font-size: 0.9rem;"></i>
                 <?php endif; ?>
                 <?php if (!empty($task['parent_task_id'])): ?>
-                    <i class="bi bi-link-45deg" title="Instance of recurring task #<?= $task['parent_task_id'] ?>" style="color: var(--text-light); font-size: 0.9rem;"></i>
+                    <a href="<?= BASE_URL ?>tasks/show/<?= $task['parent_task_id'] ?>"
+                        title="Instance of recurring task #<?= $task['parent_task_id'] ?>"
+                        style="color: var(--text-light); font-size: 0.9rem; text-decoration: none;">
+                        <i class="bi bi-link-45deg"></i>
+                    </a>
                 <?php endif; ?>
             </h5>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -48,10 +82,7 @@ $currentUserId = $_SESSION['user_id'] ?? 0;
     </div>
     <div class="card-body">
         <div class="task-detail-meta">
-            <div class="task-meta-item">
-                <span class="meta-label">Project</span>
-                <span class="meta-value"><?= htmlspecialchars($task['project_name'] ?? '—') ?></span>
-            </div>
+            <div class="task-meta-item"><span class="meta-label">Project</span><span class="meta-value"><?= htmlspecialchars($task['project_name'] ?? '—') ?></span></div>
             <div class="task-meta-item">
                 <span class="meta-label">Category</span>
                 <span class="meta-value">
@@ -76,20 +107,8 @@ $currentUserId = $_SESSION['user_id'] ?? 0;
                     <?php if ($isOverdue): ?><i class="bi bi-exclamation-circle" title="Overdue"></i><?php endif; ?>
                 </span>
             </div>
-            <div class="task-meta-item">
-                <span class="meta-label">Created By</span>
-                <span class="meta-value"><?= htmlspecialchars($task['creator_name'] ?? 'Unknown') ?></span>
-            </div>
-            <div class="task-meta-item">
-                <span class="meta-label">Created</span>
-                <span class="meta-value"><?= date('d M Y, h:i A', strtotime($task['created_at'])) ?></span>
-            </div>
-            <?php if (!empty($task['is_recurring']) && !empty($task['next_recurrence_date'])): ?>
-                <div class="task-meta-item">
-                    <span class="meta-label">Next Recurrence</span>
-                    <span class="meta-value"><?= date('d M Y', strtotime($task['next_recurrence_date'])) ?></span>
-                </div>
-            <?php endif; ?>
+            <div class="task-meta-item"><span class="meta-label">Created By</span><span class="meta-value"><?= htmlspecialchars($task['creator_name'] ?? 'Unknown') ?></span></div>
+            <div class="task-meta-item"><span class="meta-label">Created</span><span class="meta-value"><?= date('d M Y, h:i A', strtotime($task['created_at'])) ?></span></div>
         </div>
 
         <?php if (!empty($task['description'])): ?>
@@ -101,8 +120,67 @@ $currentUserId = $_SESSION['user_id'] ?? 0;
     </div>
 </div>
 
+<!-- ATTACHMENTS -->
+<div class="card mb-4" id="attachments">
+    <div class="card-header">
+        <h5><i class="bi bi-paperclip"></i> Attachments (<?= count($attachments) ?>)</h5>
+    </div>
+    <div class="card-body">
+        <?php if (count($attachments) === 0): ?>
+            <p class="text-muted mb-3" style="font-size: 0.9rem;">No attachments yet. Upload files to share documents, screenshots, or reports.</p>
+        <?php else: ?>
+            <div class="attachment-list mb-3">
+                <?php foreach ($attachments as $a): ?>
+                    <?php $canDel = ($user_role === 'IT' || $user_role === 'Manager' || (int)$a['user_id'] === (int)$currentUserId); ?>
+                    <div class="attachment-item">
+                        <div class="attachment-icon">
+                            <i class="bi <?= fileIcon($a['filename']) ?>"></i>
+                        </div>
+                        <div class="attachment-info">
+                            <a href="<?= BASE_URL ?>uploads/tasks/<?= htmlspecialchars($a['filename']) ?>" target="_blank" class="attachment-name">
+                                <?= htmlspecialchars($a['original_name']) ?>
+                            </a>
+                            <div class="attachment-meta">
+                                <?= fmtSize((int)$a['file_size']) ?>
+                                • Uploaded by <strong><?= htmlspecialchars($a['uploader_name'] ?? 'Unknown') ?></strong>
+                                • <?= date('d M Y, h:i A', strtotime($a['uploaded_at'])) ?>
+                            </div>
+                        </div>
+                        <?php if ($canDel): ?>
+                            <form method="POST" action="<?= BASE_URL ?>tasks/deleteAttachment/<?= $a['attachment_id'] ?>"
+                                onsubmit="return confirm('Delete this attachment?')" style="display: inline;">
+                                <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
+                                <button type="submit" class="btn-icon" title="Delete attachment"><i class="bi bi-trash"></i></button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <hr style="margin: 20px 0; border-color: var(--border);">
+
+        <form method="POST" action="<?= BASE_URL ?>tasks/uploadAttachment/<?= $task['task_id'] ?>" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
+            <label class="form-label" style="font-weight: 600;">
+                <i class="bi bi-cloud-upload"></i> Upload a file
+            </label>
+            <div class="d-flex gap-2 flex-wrap align-items-end">
+                <input type="file" name="attachment" class="form-control" required style="flex: 1; min-width: 250px;"
+                    accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-upload"></i> Upload
+                </button>
+            </div>
+            <small class="text-muted" style="display: block; margin-top: 6px;">
+                Allowed: JPG, PNG, GIF, WEBP, PDF, DOC, DOCX, XLS, XLSX, TXT, ZIP — Max 10 MB
+            </small>
+        </form>
+    </div>
+</div>
+
 <!-- COMMENTS -->
-<div class="card">
+<div class="card" id="comments">
     <div class="card-header">
         <h5><i class="bi bi-chat-dots"></i> Comments (<?= count($comments) ?>)</h5>
     </div>
@@ -152,7 +230,6 @@ $currentUserId = $_SESSION['user_id'] ?? 0;
         <?php endif; ?>
     </div>
 
-    <!-- ADD COMMENT FORM -->
     <div class="card-body" style="border-top: 1px solid var(--border);">
         <form method="POST" action="<?= BASE_URL ?>tasks/addComment/<?= $task['task_id'] ?>">
             <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">

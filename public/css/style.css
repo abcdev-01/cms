@@ -1934,3 +1934,76 @@ a {
   background: #f87171 !important;
   color: #1a1a1a !important;
 }
+/* ==========================================================================
+   18. TASK ATTACHMENTS
+   ========================================================================== */
+.attachment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attachment-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: 0.2s;
+}
+
+.attachment-item:hover {
+  border-color: var(--accent);
+}
+
+.attachment-icon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.attachment-icon i {
+  font-size: 1.3rem;
+  color: var(--accent);
+}
+
+.attachment-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.attachment-name {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-main);
+  text-decoration: none;
+  word-break: break-all;
+  transition: color 0.2s;
+}
+
+.attachment-name:hover {
+  color: var(--accent);
+}
+
+.attachment-meta {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Dark mode */
+[data-theme="dark"] .attachment-icon {
+  background: var(--bg-surface);
+}
+
+[data-theme="dark"] .attachment-item:hover {
+  border-color: var(--accent);
+}

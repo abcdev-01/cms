@@ -14,6 +14,7 @@
  * @var array $categories
  * @var array $workers
  * @var string $user_role
+ * @var array $attachmentCounts
  * @var string $csrf_token
  */
 require_once dirname(__DIR__) . '/layout/header.php';
@@ -161,9 +162,23 @@ $totalCols = $showCheckboxes ? 10 : 8;
                                     <?php if (!empty($row['parent_task_id'])): ?>
                                         <i class="bi bi-link-45deg" title="Instance of recurring task #<?= $row['parent_task_id'] ?>" style="color: var(--text-light); font-size: 0.8rem; margin-left: 4px;"></i>
                                     <?php endif; ?>
+
+                                    <!-- COMMENT BADGE -->
                                     <?php if (!empty($commentCounts[$row['task_id']])): ?>
-                                        <a href="<?= BASE_URL ?>tasks/show/<?= $row['task_id'] ?>#comments" class="comment-count-badge" title="View comments">
+                                        <a href="<?= BASE_URL ?>tasks/show/<?= $row['task_id'] ?>#comments"
+                                            class="comment-count-badge"
+                                            title="<?= $commentCounts[$row['task_id']] ?> comment(s)">
                                             <i class="bi bi-chat-dots-fill"></i> <?= $commentCounts[$row['task_id']] ?>
+                                        </a>
+                                    <?php endif; ?>
+
+                                    <!-- ATTACHMENT BADGE -->
+                                    <?php if (!empty($attachmentCounts[$row['task_id']])): ?>
+                                        <a href="<?= BASE_URL ?>tasks/show/<?= $row['task_id'] ?>#attachments"
+                                            class="comment-count-badge"
+                                            title="<?= $attachmentCounts[$row['task_id']] ?> attachment(s)"
+                                            style="background: #dbeafe; color: #1d4ed8;">
+                                            <i class="bi bi-paperclip"></i> <?= $attachmentCounts[$row['task_id']] ?>
                                         </a>
                                     <?php endif; ?>
                                 </td>

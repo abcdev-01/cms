@@ -1,12 +1,16 @@
 <?php
+
 namespace App\Controllers;
+
 use App\Core\Controller;
 use App\Models\Task;
 use App\Models\Report;
 
-class CsvController extends Controller {
+class CsvController extends Controller
+{
 
-    public function tasks() {
+    public function tasks()
+    {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
 
         $user_role = $_SESSION['role'];
@@ -39,16 +43,18 @@ class CsvController extends Controller {
         exit;
     }
 
-    public function reports() {
+    public function reports()
+    {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
         if ($_SESSION['role'] === 'Worker') $this->redirect('dashboard');
 
         $user_role = $_SESSION['role'];
         $search = trim($_GET['q'] ?? '');
+        $hideOld = empty($_GET['show_old']);
 
         $reportModel = new Report();
-        $total = $reportModel->getInboxCount($user_role, $search);
-        $reports = $reportModel->getInboxPaginated($user_role, max($total, 1), 0, $search);
+        $total = $reportModel->getInboxCount($user_role, $search, $hideOld);
+        $reports = $reportModel->getInboxPaginated($user_role, max($total, 1), 0, $search, $hideOld);
 
         $filename = 'taskflow_reports_' . date('Y-m-d_His') . '.csv';
 
@@ -68,7 +74,8 @@ class CsvController extends Controller {
     /**
      * Outputs a CSV download.
      */
-    private function outputCsv(string $filename, array $rows, array $columns): void {
+    private function outputCsv(string $filename, array $rows, array $columns): void
+    {
         // Clear any accidentally-buffered output
         while (ob_get_level()) {
             ob_end_clean();

@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Models\Task;
 use App\Models\TaskComment;
+use App\Models\TaskAttachment;
 use App\Core\Logger;
 use App\Core\Mailer;
 use App\Core\Database;
@@ -101,6 +102,9 @@ class TaskController extends Controller
         $commentModel = new TaskComment();
         $commentCounts = $commentModel->countsForTasks($taskIds);
 
+        $attachmentModel = new TaskAttachment();
+        $attachmentCounts = $attachmentModel->countsForTasks($taskIds);
+
         $projects = ($user_role !== 'Worker') ? $taskModel->getProjects() : [];
         $categories = ($user_role !== 'Worker') ? $taskModel->getCategories() : [];
         $workers = ($user_role !== 'Worker') ? $taskModel->getWorkers() : [];
@@ -115,6 +119,7 @@ class TaskController extends Controller
             'dateFilter' => $dateFilter,
             'filterCounts' => $filterCounts,
             'commentCounts' => $commentCounts,
+            'attachmentCounts' => $attachmentCounts,
             'projects' => $projects,
             'categories' => $categories,
             'workers' => $workers,
@@ -132,6 +137,8 @@ class TaskController extends Controller
         $userId = $_SESSION['user_id'];
         $taskModel = new Task();
         $commentModel = new TaskComment();
+        $attachmentModel = new TaskAttachment();
+
         $task = $taskModel->findWithDetails((int)$id);
         if (!$task) {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Task not found.'];
@@ -142,9 +149,12 @@ class TaskController extends Controller
             $this->redirect('tasks');
         }
         $comments = $commentModel->getByTask((int)$id);
+        $attachments = $attachmentModel->getByTask((int)$id);
+
         $this->view('tasks/view', [
             'task' => $task,
             'comments' => $comments,
+            'attachments' => $attachments,
             'user_role' => $user_role,
             'page_title' => 'Task #' . $task['task_id'],
             'active_page' => 'tasks',
@@ -213,10 +223,112 @@ class TaskController extends Controller
     }
 
     /**
-     * BULK ACTIONS
-     * URL: /tasks/bulk
-     * POST: csrf_token, bulk_action (complete|in_progress|delete), task_ids[], return_url
+     * POST /tasks/uploadAttachment/{taskId}
      */
+    public function uploadAttachment($id = null)
+    {
+        if (!isset($_SESSION['user_id']) || !$id) $this->redirect('tasks');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('tasks/show/' . $id);
+        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+            die("CSRF validation failed.");
+        }
+
+        $user_role = $_SESSION['role'];
+        $userId = $_SESSION['user_id'];
+        $taskModel = new Task();
+
+        $task = $taskModel->findWithDetails((int)$id);
+        if (!$task) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Task not found.'];
+            $this->redirect('tasks');
+        }
+        if ($user_role === 'Worker' && (int)$task['assigned_to'] !== $userId) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Access denied.'];
+            $this->redirect('tasks');
+        }
+
+        if (!isset($_FILES['attachment']) || $_FILES['attachment']['error'] !== UPLOAD_ERR_OK) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Please select a file.'];
+            $this->redirect('tasks/show/' . $id . '#attachments');
+        }
+
+        $maxSize = 10 * 1024 * 1024; // 10 MB
+        if ($_FILES['attachment']['size'] > $maxSize) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'File too large. Max 10 MB.'];
+            $this->redirect('tasks/show/' . $id . '#attachments');
+        }
+
+        $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'zip'];
+        $originalName = $_FILES['attachment']['name'];
+        $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+
+        if (!in_array($ext, $allowed)) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'File type not allowed. Allowed: ' . implode(', ', $allowed)];
+            $this->redirect('tasks/show/' . $id . '#attachments');
+        }
+
+        $upload_dir = dirname(__DIR__, 2) . '/public/uploads/tasks/';
+        if (!is_dir($upload_dir)) mkdir($upload_dir, 0777, true);
+
+        $storedName = 'task_' . $id . '_' . uniqid() . '.' . $ext;
+        $target = $upload_dir . $storedName;
+
+        if (move_uploaded_file($_FILES['attachment']['tmp_name'], $target)) {
+            $attachmentModel = new TaskAttachment();
+            if ($attachmentModel->add((int)$id, $userId, $storedName, $originalName, (int)$_FILES['attachment']['size'])) {
+                Logger::log("Uploaded Task Attachment", "Task #{$id}: {$originalName}");
+                $_SESSION['flash'] = ['type' => 'success', 'message' => 'File uploaded successfully.'];
+            } else {
+                unlink($target); // cleanup
+                $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to save file info.'];
+            }
+        } else {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to upload file.'];
+        }
+
+        $this->redirect('tasks/show/' . $id . '#attachments');
+    }
+
+    /**
+     * POST /tasks/deleteAttachment/{attachmentId}
+     */
+    public function deleteAttachment($attachmentId = null)
+    {
+        if (!isset($_SESSION['user_id']) || !$attachmentId) $this->redirect('tasks');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') $this->redirect('tasks');
+        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+            die("CSRF validation failed.");
+        }
+
+        $attachmentModel = new TaskAttachment();
+        $attachment = $attachmentModel->findById((int)$attachmentId);
+        if (!$attachment) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Attachment not found.'];
+            $this->redirect('tasks');
+        }
+
+        $user_role = $_SESSION['role'];
+        $userId = $_SESSION['user_id'];
+        $taskId = (int)$attachment['task_id'];
+
+        // Permission: uploader, IT, or Manager (Manager can manage tasks they oversee)
+        $canDelete = ($user_role === 'IT' || $user_role === 'Manager' || (int)$attachment['user_id'] === $userId);
+        if (!$canDelete) {
+            $_SESSION['flash'] = ['type' => 'danger', 'message' => 'You can only delete your own uploads.'];
+            $this->redirect('tasks/show/' . $taskId . '#attachments');
+        }
+
+        // Delete physical file
+        $filePath = dirname(__DIR__, 2) . '/public/uploads/tasks/' . $attachment['filename'];
+        if (file_exists($filePath)) unlink($filePath);
+
+        if ($attachmentModel->delete((int)$attachmentId)) {
+            Logger::log("Deleted Task Attachment", "Attachment ID: {$attachmentId} ({$attachment['original_name']})");
+            $_SESSION['flash'] = ['type' => 'success', 'message' => 'Attachment deleted.'];
+        }
+        $this->redirect('tasks/show/' . $taskId . '#attachments');
+    }
+
     public function bulk()
     {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
@@ -229,13 +341,8 @@ class TaskController extends Controller
         $action = $_POST['bulk_action'] ?? '';
         $task_ids = $_POST['task_ids'] ?? [];
         $return_url = $_POST['return_url'] ?? 'tasks';
+        if (!preg_match('/^tasks(\?[^\s]*)?$/', $return_url)) $return_url = 'tasks';
 
-        // Sanitize return URL — must start with "tasks"
-        if (!preg_match('/^tasks(\?[^\s]*)?$/', $return_url)) {
-            $return_url = 'tasks';
-        }
-
-        // Role check — Workers can't bulk anything
         if ($user_role === 'Worker') {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Workers cannot perform bulk actions.'];
             $this->redirect($return_url);

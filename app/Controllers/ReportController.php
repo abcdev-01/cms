@@ -20,6 +20,7 @@ class ReportController extends Controller
 
         $reportModel = new Report();
 
+        // Handle single-row resolve/escalate (from inline row form)
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'], $_POST['report_id'])) {
             if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
                 die("CSRF validation failed.");
@@ -43,12 +44,15 @@ class ReportController extends Controller
         $perPage = 15;
         $page = max(1, (int)($_GET['page'] ?? 1));
         $search = trim($_GET['q'] ?? '');
-        $total = $reportModel->getInboxCount($user_role, $search);
+        $showOld = !empty($_GET['show_old']);   // true → include old resolved
+        $hideOld = !$showOld;                   // default: hide
+
+        $total = $reportModel->getInboxCount($user_role, $search, $hideOld);
         $totalPages = max(1, (int)ceil($total / $perPage));
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
-        $reports = $reportModel->getInboxPaginated($user_role, $perPage, $offset, $search);
+        $reports = $reportModel->getInboxPaginated($user_role, $perPage, $offset, $search, $hideOld);
 
         $this->view('reports/index', [
             'reports' => $reports,
@@ -56,6 +60,7 @@ class ReportController extends Controller
             'page' => $page,
             'totalPages' => $totalPages,
             'search' => $search,
+            'showOld' => $showOld,
             'user_role' => $user_role,
             'page_title' => 'Reports & Bugs',
             'active_page' => 'reports',
@@ -88,9 +93,7 @@ class ReportController extends Controller
 
             if (isset($_FILES['attachment']) && $_FILES['attachment']['error'] === UPLOAD_ERR_OK) {
                 $allowed = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];
-                $filename = $_FILES['attachment']['name'];
-                $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-
+                $ext = strtolower(pathinfo($_FILES['attachment']['name'], PATHINFO_EXTENSION));
                 if (in_array($ext, $allowed)) {
                     $new_filename = uniqid('bug_') . '.' . $ext;
                     $upload_dir = dirname(__DIR__, 2) . '/public/uploads/';
@@ -146,6 +149,7 @@ class ReportController extends Controller
             'csrf_token' => $this->getCsrfToken()
         ]);
     }
+
     public function bulk()
     {
         if (!isset($_SESSION['user_id'])) $this->redirect('');

@@ -141,3 +141,15 @@ CREATE TABLE task_comments (
 );
 
 CREATE INDEX idx_task_comments_task ON task_comments (task_id);
+
+CREATE TABLE task_attachments (
+    attachment_id SERIAL PRIMARY KEY,
+    task_id INT NOT NULL REFERENCES tasks (task_id) ON DELETE CASCADE,
+    user_id INT REFERENCES users (user_id) ON DELETE SET NULL,
+    filename VARCHAR(255) NOT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    file_size INT DEFAULT 0,
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_task_attachments_task ON task_attachments (task_id);

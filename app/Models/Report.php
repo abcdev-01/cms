@@ -10,10 +10,7 @@ class Report extends Model
 
     public function submit(int $userId, string $subject, string $message, ?string $attachment): bool
     {
-        $stmt = $this->db->prepare("
-            INSERT INTO reports (user_id, target_role, subject, message, attachment)
-            VALUES (?, 'Manager', ?, ?, ?)
-        ");
+        $stmt = $this->db->prepare("INSERT INTO reports (user_id, target_role, subject, message, attachment) VALUES (?, 'Manager', ?, ?, ?)");
         return $stmt->execute([$userId, $subject, $message, $attachment]);
     }
 
@@ -37,7 +34,7 @@ class Report extends Model
         return $stmt->fetchAll();
     }
 
-    public function getInboxCount(string $role, ?string $search = null): int
+    public function getInboxCount(string $role, ?string $search = null, bool $hideOld = true): int
     {
         $sql = "SELECT COUNT(*) FROM reports r
                 LEFT JOIN users u ON r.user_id = u.user_id
@@ -50,12 +47,16 @@ class Report extends Model
             $params = array_merge($params, [$like, $like, $like]);
         }
 
+        if ($hideOld) {
+            $sql .= " AND NOT (LOWER(r.status) = 'resolved' AND r.created_at < CURRENT_DATE - INTERVAL '90 days')";
+        }
+
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return (int) $stmt->fetchColumn();
     }
 
-    public function getInboxPaginated(string $role, int $limit, int $offset, ?string $search = null): array
+    public function getInboxPaginated(string $role, int $limit, int $offset, ?string $search = null, bool $hideOld = true): array
     {
         $sql = "SELECT r.*, u.full_name AS sender_name
                 FROM reports r
@@ -67,6 +68,10 @@ class Report extends Model
             $like = '%' . trim($search) . '%';
             $sql .= " AND (r.subject ILIKE ? OR r.message ILIKE ? OR u.full_name ILIKE ?)";
             $params = array_merge($params, [$like, $like, $like]);
+        }
+
+        if ($hideOld) {
+            $sql .= " AND NOT (LOWER(r.status) = 'resolved' AND r.created_at < CURRENT_DATE - INTERVAL '90 days')";
         }
 
         $sql .= " ORDER BY r.status ASC, r.created_at DESC LIMIT " . intval($limit) . " OFFSET " . intval($offset);
@@ -87,6 +92,7 @@ class Report extends Model
         $stmt = $this->db->prepare("UPDATE reports SET target_role = 'IT' WHERE report_id = ?");
         return $stmt->execute([$id]);
     }
+
     public function bulkResolve(array $ids): int
     {
         if (empty($ids)) return 0;
@@ -94,7 +100,7 @@ class Report extends Model
         if (empty($ids)) return 0;
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $this->db->prepare("UPDATE reports SET status = 'Resolved' WHERE report_id IN ($placeholders)");
-        $stmt->execute($ids);
+        $stmt->execute(array_values($ids));
         return $stmt->rowCount();
     }
 
@@ -105,7 +111,7 @@ class Report extends Model
         if (empty($ids)) return 0;
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $this->db->prepare("UPDATE reports SET target_role = 'IT' WHERE report_id IN ($placeholders)");
-        $stmt->execute($ids);
+        $stmt->execute(array_values($ids));
         return $stmt->rowCount();
     }
 
@@ -116,7 +122,7 @@ class Report extends Model
         if (empty($ids)) return 0;
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $this->db->prepare("DELETE FROM reports WHERE report_id IN ($placeholders)");
-        $stmt->execute($ids);
+        $stmt->execute(array_values($ids));
         return $stmt->rowCount();
     }
 }
