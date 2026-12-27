@@ -8,44 +8,96 @@ use PDO;
 class Task extends Model
 {
 
-    public function getDashboardData(string $role, int $userId): array
+    /**
+     * @param string $range  '' = all time | '7d' | '30d' | '90d'
+     * Filters tasks AND projects by created_at.
+     * Recent tasks list is NOT filtered — always shows latest.
+     */
+    public function getDashboardData(string $role, int $userId, string $range = ''): array
     {
         $data = [];
+
+        $taskConditions = [];
+        $taskParams = [];
+
         if ($role === 'Worker') {
-            $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks WHERE assigned_to = ?");
-            $stmt->execute([$userId]);
-            $data['total_tasks'] = $stmt->fetchColumn();
-            $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks WHERE assigned_to = ? AND status = 'Completed'");
-            $stmt->execute([$userId]);
-            $data['completed'] = $stmt->fetchColumn();
-            $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks WHERE assigned_to = ? AND (status = 'Pending' OR status = 'In Progress')");
-            $stmt->execute([$userId]);
-            $data['pending'] = $stmt->fetchColumn();
-            $stmt = $this->db->prepare("SELECT t.task_title, p.project_name, t.status FROM tasks t LEFT JOIN projects p ON t.project_id = p.project_id WHERE t.assigned_to = ? ORDER BY t.created_at DESC LIMIT 6");
-            $stmt->execute([$userId]);
-            $data['recent_tasks'] = $stmt->fetchAll();
-            $chart = $this->db->prepare("SELECT status, COUNT(*) as count FROM tasks WHERE assigned_to = ? GROUP BY status");
-            $chart->execute([$userId]);
-        } else {
-            $data['total_tasks'] = $this->db->query("SELECT COUNT(*) FROM tasks")->fetchColumn();
-            $data['completed']   = $this->db->query("SELECT COUNT(*) FROM tasks WHERE status='Completed'")->fetchColumn();
-            $data['pending']     = $this->db->query("SELECT COUNT(*) FROM tasks WHERE status='Pending' OR status='In Progress'")->fetchColumn();
-            $data['recent_tasks'] = $this->db->query("SELECT t.task_title, p.project_name, t.status FROM tasks t LEFT JOIN projects p ON t.project_id = p.project_id ORDER BY t.created_at DESC LIMIT 6")->fetchAll();
-            $chart = $this->db->query("SELECT status, COUNT(*) as count FROM tasks GROUP BY status");
+            $taskConditions[] = 'assigned_to = ?';
+            $taskParams[] = $userId;
         }
-        $data['total_projects'] = $this->db->query("SELECT COUNT(*) FROM projects")->fetchColumn();
+        if (in_array($range, ['7d', '30d', '90d'], true)) {
+            $days = (int) substr($range, 0, -1);
+            $taskConditions[] = "created_at >= CURRENT_DATE - INTERVAL '{$days} days'";
+        }
+
+        $taskWhere = $taskConditions ? 'WHERE ' . implode(' AND ', $taskConditions) : '';
+        $andOrWhere = $taskConditions ? ' AND' : 'WHERE';
+
+        // Total tasks
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks $taskWhere");
+        $stmt->execute($taskParams);
+        $data['total_tasks'] = (int) $stmt->fetchColumn();
+
+        // Completed
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks $taskWhere$andOrWhere status = 'Completed'");
+        $stmt->execute($taskParams);
+        $data['completed'] = (int) $stmt->fetchColumn();
+
+        // Pending / In Progress
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM tasks $taskWhere$andOrWhere (status = 'Pending' OR status = 'In Progress')");
+        $stmt->execute($taskParams);
+        $data['pending'] = (int) $stmt->fetchColumn();
+
+        // Chart data
+        $stmt = $this->db->prepare("SELECT status, COUNT(*) as count FROM tasks $taskWhere GROUP BY status");
+        $stmt->execute($taskParams);
+        $chart = $stmt;
+
+        // Total projects — also filtered
+        if (in_array($range, ['7d', '30d', '90d'], true)) {
+            $days = (int) substr($range, 0, -1);
+            $stmt = $this->db->prepare("SELECT COUNT(*) FROM projects WHERE created_at >= CURRENT_DATE - INTERVAL '{$days} days'");
+            $stmt->execute();
+            $data['total_projects'] = (int) $stmt->fetchColumn();
+        } else {
+            $data['total_projects'] = (int) $this->db->query("SELECT COUNT(*) FROM projects")->fetchColumn();
+        }
+
+        // Recent tasks — NOT filtered
+        if ($role === 'Worker') {
+            $stmt = $this->db->prepare("
+                SELECT t.task_title, p.project_name, t.status
+                FROM tasks t
+                LEFT JOIN projects p ON t.project_id = p.project_id
+                WHERE t.assigned_to = ?
+                ORDER BY t.created_at DESC LIMIT 6
+            ");
+            $stmt->execute([$userId]);
+        } else {
+            $stmt = $this->db->query("
+                SELECT t.task_title, p.project_name, t.status
+                FROM tasks t
+                LEFT JOIN projects p ON t.project_id = p.project_id
+                ORDER BY t.created_at DESC LIMIT 6
+            ");
+        }
+        $data['recent_tasks'] = $stmt->fetchAll();
+
+        // Chart labels + colors
         $status_labels = [];
         $status_counts = [];
         $color_map = ['Pending' => '#f59e0b', 'In Progress' => '#3b82f6', 'Completed' => '#10b981', 'Blocked' => '#ef4444'];
         $chart_colors = [];
+
         while ($row = $chart->fetch()) {
             $status_labels[] = $row['status'];
             $status_counts[] = $row['count'];
             $chart_colors[] = $color_map[$row['status']] ?? '#6b7280';
         }
+
         $data['chart_labels'] = $status_labels;
         $data['chart_counts'] = $status_counts;
         $data['chart_colors'] = $chart_colors;
+
         return $data;
     }
 
@@ -230,10 +282,6 @@ class Task extends Model
         }
     }
 
-    /**
-     * Bulk status update — used by TaskController::bulk()
-     * Also records a task_progress entry so the change is tracked.
-     */
     public function updateStatus(int $id, string $status, string $note = 'Bulk status update'): bool
     {
         $this->db->beginTransaction();

@@ -1,6 +1,6 @@
 <?php
 
-/** 
+/**
  * @var array $recent_tasks
  * @var array $chart_labels
  * @var array $chart_counts
@@ -10,6 +10,7 @@
  * @var int $total_tasks
  * @var int $completed
  * @var int $pending
+ * @var string $range
  */
 require_once dirname(__DIR__) . '/layout/header.php';
 ?>
@@ -34,26 +35,54 @@ require_once dirname(__DIR__) . '/layout/header.php';
     </div>
 </div>
 
+<!-- DATE RANGE FILTER CHIPS -->
+<div class="filter-chips" style="margin-bottom: 16px;">
+    <a href="<?= BASE_URL ?>dashboard" class="filter-chip <?= empty($range) ? 'active' : '' ?>">
+        <i class="bi bi-clock-history"></i> All Time
+    </a>
+    <a href="<?= BASE_URL ?>dashboard?range=7d" class="filter-chip <?= $range === '7d' ? 'active' : '' ?>">
+        <i class="bi bi-calendar-week"></i> Last 7 Days
+    </a>
+    <a href="<?= BASE_URL ?>dashboard?range=30d" class="filter-chip <?= $range === '30d' ? 'active' : '' ?>">
+        <i class="bi bi-calendar-month"></i> Last 30 Days
+    </a>
+    <a href="<?= BASE_URL ?>dashboard?range=90d" class="filter-chip <?= $range === '90d' ? 'active' : '' ?>">
+        <i class="bi bi-calendar3"></i> Last 90 Days
+    </a>
+</div>
+
+<?php if (!empty($range)): ?>
+    <?php $days = (int) substr($range, 0, -1); ?>
+    <div class="alert" style="background: var(--accent-light); border: 1px solid var(--accent); color: var(--accent); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 24px;">
+        <span>
+            <i class="bi bi-info-circle"></i>
+            Showing <strong>tasks and projects created</strong> in the last <strong><?= $days ?> days</strong>
+            <span style="opacity: 0.75; margin-left: 8px;">(Recent Tasks below always shows latest)</span>
+        </span>
+        <a href="<?= BASE_URL ?>dashboard" class="btn btn-sm btn-outline">Show All Time</a>
+    </div>
+<?php endif; ?>
+
 <div class="stats-grid">
     <div class="stat-card">
-        <div class="stat-header"><i class="bi bi-folder-fill"></i> Total Projects</div>
+        <div class="stat-header"><i class="bi bi-folder-fill"></i> <?= empty($range) ? 'Total Projects' : 'Projects Created' ?></div>
         <h3 class="stat-value"><?= htmlspecialchars($total_projects) ?></h3>
-        <div class="stat-trend positive"><i class="bi bi-graph-up-arrow"></i> Active projects</div>
+        <div class="stat-trend positive"><i class="bi bi-graph-up-arrow"></i> <?= empty($range) ? 'Active projects' : 'In this period' ?></div>
     </div>
     <div class="stat-card">
-        <div class="stat-header"><i class="bi bi-list-task"></i> <?= $user_role === 'Worker' ? 'My Tasks' : 'Total Tasks' ?></div>
+        <div class="stat-header"><i class="bi bi-list-task"></i> <?= empty($range) ? ($user_role === 'Worker' ? 'My Tasks' : 'Total Tasks') : 'Tasks Created' ?></div>
         <h3 class="stat-value"><?= htmlspecialchars($total_tasks) ?></h3>
-        <div class="stat-trend positive"><i class="bi bi-graph-up-arrow"></i> In the system</div>
+        <div class="stat-trend positive"><i class="bi bi-graph-up-arrow"></i> <?= empty($range) ? 'In the system' : 'In this period' ?></div>
     </div>
     <div class="stat-card">
         <div class="stat-header"><i class="bi bi-check-circle-fill"></i> Completed</div>
         <h3 class="stat-value"><?= htmlspecialchars($completed) ?></h3>
-        <div class="stat-trend positive"><i class="bi bi-graph-up-arrow"></i> Tasks finished</div>
+        <div class="stat-trend positive"><i class="bi bi-graph-up-arrow"></i> <?= empty($range) ? 'Tasks finished' : 'In this period' ?></div>
     </div>
     <div class="stat-card">
         <div class="stat-header"><i class="bi bi-clock-fill"></i> Pending</div>
         <h3 class="stat-value"><?= htmlspecialchars($pending) ?></h3>
-        <div class="stat-trend"><i class="bi bi-dash"></i> Needs attention</div>
+        <div class="stat-trend"><i class="bi bi-dash"></i> <?= empty($range) ? 'Needs attention' : 'In this period' ?></div>
     </div>
 </div>
 
@@ -95,7 +124,7 @@ require_once dirname(__DIR__) . '/layout/header.php';
 
     <div class="card">
         <div class="card-header">
-            <h5>Task Analytics</h5>
+            <h5>Task Analytics<?= empty($range) ? '' : ' — Last ' . substr($range, 0, -1) . 'd' ?></h5>
         </div>
         <div class="card-body d-flex justify-content-center align-items-center">
             <div style="width: 100%; max-width: 250px;">
@@ -142,7 +171,6 @@ require_once dirname(__DIR__) . '/layout/header.php';
             }
         });
 
-        // Update legend color when theme toggles (no refresh needed)
         new MutationObserver(function() {
             chart.options.plugins.legend.labels.color = getLegendColor();
             chart.update();

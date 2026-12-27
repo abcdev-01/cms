@@ -85,7 +85,13 @@ $totalCols = $showCheckboxes ? 10 : 8;
             <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span>
         </h5>
         <div class="d-flex gap-2 align-items-center">
-            <a href="<?= BASE_URL ?>export/csvTasks<?= !empty($_SERVER['QUERY_STRING']) ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '' ?>"
+            <?php
+            $csvParams = [];
+            if (!empty($_GET['q'])) $csvParams['q'] = $_GET['q'];
+            if (!empty($_GET['filter'])) $csvParams['filter'] = $_GET['filter'];
+            $csvQuery = $csvParams ? '?' . http_build_query($csvParams) : '';
+            ?>
+            <a href="<?= BASE_URL ?>csv/tasks<?= htmlspecialchars($csvQuery) ?>"
                 class="btn btn-outline btn-sm" title="Export to CSV (opens in Excel)">
                 <i class="bi bi-file-earmark-spreadsheet"></i> CSV
             </a>

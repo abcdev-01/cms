@@ -14,17 +14,22 @@ class DashboardController extends Controller
 
         $taskModel = new Task();
 
-        // Run recurrence check (once per hour per session)
         if (empty($_SESSION['recurrence_last_run']) || time() - $_SESSION['recurrence_last_run'] > 3600) {
             $taskModel->processRecurring();
             $_SESSION['recurrence_last_run'] = time();
         }
 
-        $data = $taskModel->getDashboardData($_SESSION['role'], $_SESSION['user_id']);
+        // Date range filter
+        $range = trim($_GET['range'] ?? '');
+        $allowedRanges = ['7d', '30d', '90d'];
+        if (!in_array($range, $allowedRanges, true)) $range = '';
+
+        $data = $taskModel->getDashboardData($_SESSION['role'], $_SESSION['user_id'], $range);
 
         $data['page_title'] = 'Dashboard';
         $data['active_page'] = 'dashboard';
         $data['user_role'] = $_SESSION['role'];
+        $data['range'] = $range;
 
         $this->view('dashboard/index', $data);
     }

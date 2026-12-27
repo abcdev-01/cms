@@ -10,9 +10,8 @@ use Dompdf\Dompdf;
 
 class ExportController extends Controller
 {
-
     /* ======================================================================
-       PDF EXPORTS (existing)
+       PDF EXPORTS
        ====================================================================== */
 
     public function tasks()
@@ -110,9 +109,13 @@ class ExportController extends Controller
     }
 
     /* ======================================================================
-       CSV EXPORTS (new)
+       CSV EXPORTS
        ====================================================================== */
 
+    /**
+     * GET /export/csvTasks
+     * Honours ?q= and ?filter= from the current page
+     */
     public function csvTasks()
     {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
@@ -120,7 +123,6 @@ class ExportController extends Controller
         $user_role = $_SESSION['role'];
         $userId = $_SESSION['user_id'];
 
-        // Honour current search + filter, but ignore pagination (export all matching)
         $search = trim($_GET['q'] ?? '');
         $dateFilter = trim($_GET['filter'] ?? '');
         $allowedFilters = ['overdue', 'today', 'week', 'month', 'no_due'];
@@ -128,16 +130,15 @@ class ExportController extends Controller
 
         $taskModel = new Task();
         $total = $taskModel->getTaskCount($user_role, $userId, $search, $dateFilter);
-        $tasks = $taskModel->getTasksPaginated($user_role, $userId, $total ?: 1, 0, $search, $dateFilter);
+        // Use max($total, 1) as limit — if 0 tasks, query returns empty (no crash)
+        $tasks = $taskModel->getTasksPaginated($user_role, $userId, max($total, 1), 0, $search, $dateFilter);
 
         $filename = 'taskflow_tasks_' . date('Y-m-d_His') . '.csv';
         $this->sendCsvHeaders($filename);
 
         $out = fopen('php://output', 'w');
-        // UTF-8 BOM so Excel opens Unicode correctly
-        fwrite($out, "\xEF\xBB\xBF");
+        fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel
 
-        // Header row
         fputcsv($out, [
             'ID',
             'Title',
@@ -172,6 +173,10 @@ class ExportController extends Controller
         exit;
     }
 
+    /**
+     * GET /export/csvReports
+     * Honours ?q= from the current page
+     */
     public function csvReports()
     {
         if (!isset($_SESSION['user_id'])) $this->redirect('');
@@ -182,7 +187,7 @@ class ExportController extends Controller
 
         $reportModel = new Report();
         $total = $reportModel->getInboxCount($user_role, $search);
-        $reports = $reportModel->getInboxPaginated($user_role, $total ?: 1, 0, $search);
+        $reports = $reportModel->getInboxPaginated($user_role, max($total, 1), 0, $search);
 
         $filename = 'taskflow_reports_' . date('Y-m-d_His') . '.csv';
         $this->sendCsvHeaders($filename);
@@ -225,9 +230,10 @@ class ExportController extends Controller
     {
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: no-cache, no-store, must-revalidate');
         header('Pragma: no-cache');
         header('Expires: 0');
         // Prevent Apache/proxy from corrupting output
-        if (ob_get_level()) ob_end_clean();
+        while (ob_get_level()) ob_end_clean();
     }
 }

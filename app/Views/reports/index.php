@@ -34,7 +34,12 @@ $returnUrl = 'reports' . ($queryString ? '?' . $queryString : '');
     <div class="card-header">
         <h5>Inbox <span class="text-muted" style="font-weight: 400; font-size: 0.9rem;">(<?= $total ?> total)</span></h5>
         <div class="d-flex gap-2">
-            <a href="<?= BASE_URL ?>export/csvReports<?= !empty($_SERVER['QUERY_STRING']) ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '' ?>"
+            <?php
+            $csvParams = [];
+            if (!empty($_GET['q'])) $csvParams['q'] = $_GET['q'];
+            $csvQuery = $csvParams ? '?' . http_build_query($csvParams) : '';
+            ?>
+            <a href="<?= BASE_URL ?>csv/reports<?= htmlspecialchars($csvQuery) ?>"
                 class="btn btn-outline btn-sm" title="Export to CSV (opens in Excel)">
                 <i class="bi bi-file-earmark-spreadsheet"></i> CSV
             </a>
