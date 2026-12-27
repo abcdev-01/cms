@@ -12,16 +12,14 @@ require_once dirname(__DIR__) . '/layout/header.php';
 $isOverdue = $task['due_date'] && strtotime($task['due_date']) < strtotime(date('Y-m-d')) && strtolower($task['status']) !== 'completed';
 $currentUserId = $_SESSION['user_id'] ?? 0;
 
-// Helper: format file size
-function fmtSize($bytes)
+function fmtSize(int $bytes): string
 {
     if ($bytes < 1024) return $bytes . ' B';
     if ($bytes < 1048576) return round($bytes / 1024, 1) . ' KB';
     return round($bytes / 1048576, 2) . ' MB';
 }
 
-// Helper: pick icon based on extension
-function fileIcon($name)
+function fileIcon(string $name): string
 {
     $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
     $map = [
