@@ -161,7 +161,6 @@ class TaskController extends Controller
             'csrf_token' => $this->getCsrfToken()
         ]);
     }
-
     public function addComment($id = null)
     {
         if (!isset($_SESSION['user_id']) || !$id) $this->redirect('tasks');
@@ -170,7 +169,7 @@ class TaskController extends Controller
             die("CSRF validation failed.");
         }
         $user_role = $_SESSION['role'];
-        $userId = $_SESSION['user_id'];
+        $userId = (int) $_SESSION['user_id'];
         $taskModel = new Task();
         $task = $taskModel->findWithDetails((int)$id);
         if (!$task) {
@@ -189,12 +188,36 @@ class TaskController extends Controller
         $commentModel = new TaskComment();
         if ($commentModel->add((int)$id, $userId, $text)) {
             Logger::log("Added Task Comment", "Task #{$id}: " . substr($text, 0, 60));
+
+            // === MENTIONS ===
+            $mentionedUsers = $commentModel->findMentionedUsers($text, $userId);
+            if (!empty($mentionedUsers)) {
+                try {
+                    $notificationModel = new \App\Models\Notification();
+                    $commenterName = $_SESSION['full_name'] ?? 'Someone';
+                    $snippet = mb_substr($text, 0, 120);
+                    foreach ($mentionedUsers as $u) {
+                        $notificationModel->create(
+                            (int)$u['user_id'],
+                            'mention',
+                            $commenterName . ' mentioned you',
+                            'On task #' . $task['task_id'] . ': ' . $snippet,
+                            'tasks/show/' . $id . '#comments'
+                        );
+                    }
+                    Logger::log("Mentioned Users", "Task #{$id}: " . count($mentionedUsers) . " user(s)");
+                } catch (\Exception $e) {
+                    error_log("Mention notification failed: " . $e->getMessage());
+                }
+            }
+
             $_SESSION['flash'] = ['type' => 'success', 'message' => 'Comment added.'];
         } else {
             $_SESSION['flash'] = ['type' => 'danger', 'message' => 'Failed to add comment.'];
         }
         $this->redirect('tasks/show/' . $id);
     }
+
 
     public function deleteComment($commentId = null)
     {

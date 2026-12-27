@@ -36,7 +36,8 @@ $urlMap = [
     'export'        => 'ExportController',
     'submit-report' => 'ReportController',
     'profile'       => 'ProfileController',
-    'csv'           => 'CsvController'
+    'csv'           => 'CsvController',
+    'notifications' => 'NotificationController',
 ];
 
 // Special method mappings for URLs without a second segment

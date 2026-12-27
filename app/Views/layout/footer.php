@@ -50,21 +50,16 @@
                 });
             </script>
 
-            <!-- Theme Toggle (persists to DB) -->
+            <!-- Theme Toggle -->
             <script>
                 document.addEventListener("DOMContentLoaded", function() {
                     const themeToggle = document.getElementById("themeToggle");
                     if (!themeToggle) return;
-
                     themeToggle.addEventListener("click", function() {
                         const html = document.documentElement;
                         const current = html.getAttribute("data-theme") || "light";
                         const next = current === "dark" ? "light" : "dark";
-
-                        // Apply immediately
                         html.setAttribute("data-theme", next);
-
-                        // Save to DB — keepalive ensures it completes even on navigation
                         if (window.TASKFLOW && window.TASKFLOW.loggedIn) {
                             const payload = new URLSearchParams({
                                 theme: next,
@@ -77,11 +72,49 @@
                                 },
                                 body: payload.toString(),
                                 keepalive: true
-                            }).then(r => {
-                                if (!r.ok) console.error("Theme save failed:", r.status);
                             }).catch(e => console.error("Theme save error:", e));
                         }
                     });
+                });
+            </script>
+
+            <!-- FULLSCREEN TOGGLE -->
+            <script>
+                document.addEventListener("DOMContentLoaded", function() {
+                    const btn = document.getElementById("fullscreenToggle");
+                    const icon = document.getElementById("fullscreenIcon");
+                    if (!btn || !icon) return;
+
+                    // Hide button if browser doesn't support fullscreen
+                    if (!document.documentElement.requestFullscreen) {
+                        btn.style.display = "none";
+                        return;
+                    }
+
+                    function updateIcon() {
+                        if (document.fullscreenElement) {
+                            icon.className = "bi bi-fullscreen-exit";
+                            btn.title = "Exit Fullscreen";
+                        } else {
+                            icon.className = "bi bi-fullscreen";
+                            btn.title = "Enter Fullscreen";
+                        }
+                    }
+
+                    btn.addEventListener("click", function() {
+                        if (document.fullscreenElement) {
+                            document.exitFullscreen().catch(err => {
+                                console.warn("Exit fullscreen failed:", err.message);
+                            });
+                        } else {
+                            document.documentElement.requestFullscreen().catch(err => {
+                                console.warn("Fullscreen failed:", err.message);
+                            });
+                        }
+                    });
+
+                    document.addEventListener("fullscreenchange", updateIcon);
+                    updateIcon(); // Set initial state
                 });
             </script>
 
@@ -112,9 +145,8 @@
                     }
                 });
             </script>
-            <!-- Shared bulk-action handler (used on Projects, Reports, etc.) -->
+
             <script src="<?= BASE_URL ?>js/bulk-actions.js"></script>
-            </body>
             </body>
 
             </html>

@@ -221,7 +221,7 @@ function fileIcon(string $name): string
                                 </form>
                             <?php endif; ?>
                         </div>
-                        <div class="comment-text"><?= htmlspecialchars($c['comment_text']) ?></div>
+                        <div class="comment-text"><?= preg_replace('/@([a-zA-Z0-9._-]+)/', '<span class="mention">@$1</span>', htmlspecialchars($c['comment_text'])) ?></div>
                     </div>
                 </div>
             <?php endforeach; ?>

@@ -2007,3 +2007,19 @@ a {
 [data-theme="dark"] .attachment-item:hover {
   border-color: var(--accent);
 }
+/* ==========================================================================
+   19. @MENTIONS
+   ========================================================================== */
+.mention {
+  background: var(--accent-light);
+  color: var(--accent);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .mention {
+  background: rgba(212, 184, 150, 0.2);
+  color: var(--accent);
+}

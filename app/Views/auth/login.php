@@ -17,7 +17,6 @@
 
 <body class="login-page">
 
-    <!-- Back to Landing Page Link -->
     <a href="<?= BASE_URL ?>" style="position: absolute; top: 30px; left: 30px; color: var(--text-muted); text-decoration: none; font-weight: 500; font-size: 0.95rem; transition: 0.2s;" onmouseover="this.style.color='var(--text-main)'" onmouseout="this.style.color='var(--text-muted)'">
         <i class="bi bi-arrow-left me-1"></i> Back to Home
     </a>
@@ -56,6 +55,12 @@
                 <i class="bi bi-box-arrow-in-right"></i> Sign In
             </button>
         </form>
+
+        <div class="text-center mt-3">
+            <a href="<?= BASE_URL ?>auth/forgot" style="color: var(--text-muted); font-size: 0.85rem; text-decoration: none;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text-muted)'">
+                <i class="bi bi-key me-1"></i> Forgot your password?
+            </a>
+        </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

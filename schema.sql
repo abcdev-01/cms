@@ -166,3 +166,16 @@ CREATE TABLE notifications (
 );
 
 CREATE INDEX idx_notifications_user_unread ON notifications (user_id, is_read);
+
+CREATE TABLE password_resets (
+    reset_id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    token_hash VARCHAR(255) NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    used_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_password_resets_token ON password_resets (token_hash);
+
+CREATE INDEX idx_password_resets_user ON password_resets (user_id);

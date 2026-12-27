@@ -6,6 +6,8 @@ $notif_count = 0;
 $notifications = [];
 $reports_count = 0;
 $report_notifications = [];
+$mention_count = 0;
+$mention_notifications = [];
 $user_avatar = null;
 $user_role = $_SESSION['role'] ?? 'Guest';
 $is_logged_in = isset($_SESSION['user_id']);
@@ -21,6 +23,17 @@ try {
         if ($row) {
             if (($row['theme'] ?? 'light') === 'dark') $page_theme = 'dark';
             $user_avatar = $row['avatar'];
+        }
+
+        try {
+            $stmt = $db->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = FALSE");
+            $stmt->execute([(int)$_SESSION['user_id']]);
+            $mention_count = (int) $stmt->fetchColumn();
+
+            $stmt = $db->prepare("SELECT * FROM notifications WHERE user_id = ? AND is_read = FALSE ORDER BY created_at DESC LIMIT 5");
+            $stmt->execute([(int)$_SESSION['user_id']]);
+            $mention_notifications = $stmt->fetchAll();
+        } catch (PDOException $e) {
         }
     }
 
@@ -51,7 +64,7 @@ try {
     error_log("Header Error: " . $e->getMessage());
 }
 
-$total_badge = $notif_count + $reports_count;
+$total_badge = $notif_count + $reports_count + $mention_count;
 
 $has_avatar = false;
 if ($is_logged_in && !empty($user_avatar)) {
@@ -140,18 +153,10 @@ $current_path = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
                         </a>
                     <?php endif; ?>
                 <?php else: ?>
-                    <a href="<?= BASE_URL ?>" class="nav-item">
-                        <i class="bi bi-house-door"></i> Home
-                    </a>
-                    <a href="<?= BASE_URL ?>page/privacy" class="nav-item <?= ($active_page ?? '') === 'privacy' ? 'active' : '' ?>">
-                        <i class="bi bi-shield-lock"></i> Privacy
-                    </a>
-                    <a href="<?= BASE_URL ?>page/terms" class="nav-item <?= ($active_page ?? '') === 'terms' ? 'active' : '' ?>">
-                        <i class="bi bi-file-text"></i> Terms
-                    </a>
-                    <a href="<?= BASE_URL ?>page/support" class="nav-item <?= ($active_page ?? '') === 'support' ? 'active' : '' ?>">
-                        <i class="bi bi-life-preserver"></i> Support
-                    </a>
+                    <a href="<?= BASE_URL ?>" class="nav-item"><i class="bi bi-house-door"></i> Home</a>
+                    <a href="<?= BASE_URL ?>page/privacy" class="nav-item <?= ($active_page ?? '') === 'privacy' ? 'active' : '' ?>"><i class="bi bi-shield-lock"></i> Privacy</a>
+                    <a href="<?= BASE_URL ?>page/terms" class="nav-item <?= ($active_page ?? '') === 'terms' ? 'active' : '' ?>"><i class="bi bi-file-text"></i> Terms</a>
+                    <a href="<?= BASE_URL ?>page/support" class="nav-item <?= ($active_page ?? '') === 'support' ? 'active' : '' ?>"><i class="bi bi-life-preserver"></i> Support</a>
                 <?php endif; ?>
             </nav>
 
@@ -160,9 +165,7 @@ $current_path = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
                     Role: <strong><?= htmlspecialchars($user_role) ?></strong>
                 </div>
                 <?php if ($is_logged_in): ?>
-                    <a href="<?= BASE_URL ?>auth/logout" class="nav-item">
-                        <i class="bi bi-box-arrow-right"></i> Logout
-                    </a>
+                    <a href="<?= BASE_URL ?>auth/logout" class="nav-item"><i class="bi bi-box-arrow-right"></i> Logout</a>
                 <?php else: ?>
                     <a href="<?= BASE_URL ?>auth" class="nav-item" style="background: var(--accent-light); color: var(--accent); font-weight: 600;">
                         <i class="bi bi-box-arrow-in-right"></i> Login
@@ -174,12 +177,8 @@ $current_path = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
         <div class="main-wrapper" id="mainWrapper">
             <header class="top-navbar">
                 <div class="nav-left">
-                    <button class="menu-btn" id="menuToggle">
-                        <i class="bi bi-list"></i>
-                    </button>
-                    <div class="nav-title">
-                        <i class="bi bi-grid-1x2"></i> <?= $page_title ?? 'TaskFlow' ?>
-                    </div>
+                    <button class="menu-btn" id="menuToggle"><i class="bi bi-list"></i></button>
+                    <div class="nav-title"><i class="bi bi-grid-1x2"></i> <?= $page_title ?? 'TaskFlow' ?></div>
                 </div>
 
                 <?php if ($show_search): ?>
@@ -198,6 +197,11 @@ $current_path = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
                             <i class="bi bi-sun-fill theme-icon-dark"></i>
                         </button>
 
+                        <!-- FULLSCREEN TOGGLE -->
+                        <button class="nav-icon-btn" id="fullscreenToggle" title="Toggle Fullscreen" type="button">
+                            <i class="bi bi-fullscreen" id="fullscreenIcon"></i>
+                        </button>
+
                         <div class="dropdown">
                             <button class="nav-icon-btn" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="bi bi-bell"></i>
@@ -206,7 +210,42 @@ $current_path = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
                                 <?php endif; ?>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end notification-dropdown" style="min-width: 320px;">
+
+                                <?php if ($mention_count > 0): ?>
+                                    <li class="dropdown-header">
+                                        <i class="bi bi-at me-1" style="color: var(--accent);"></i> Mentions (<?= $mention_count ?>)
+                                    </li>
+                                    <?php foreach ($mention_notifications as $mn): ?>
+                                        <li>
+                                            <a class="dropdown-item" href="<?= BASE_URL ?>notifications/read/<?= $mn['notification_id'] ?>" style="white-space: normal;">
+                                                <div style="display: flex; gap: 8px; align-items: flex-start;">
+                                                    <i class="bi bi-chat-left-text-fill" style="color: var(--accent); font-size: 0.85rem; margin-top: 2px;"></i>
+                                                    <div style="flex: 1;">
+                                                        <div style="font-weight: 500; font-size: 0.85rem;"><?= htmlspecialchars($mn['title']) ?></div>
+                                                        <?php if (!empty($mn['message'])): ?>
+                                                            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                                                                <?= htmlspecialchars(mb_substr($mn['message'], 0, 60)) ?><?= mb_strlen($mn['message']) > 60 ? '…' : '' ?>
+                                                            </div>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </div>
+                                            </a>
+                                        </li>
+                                    <?php endforeach; ?>
+                                    <li>
+                                        <form method="POST" action="<?= BASE_URL ?>notifications/readAll" style="display: block;">
+                                            <input type="hidden" name="csrf_token" value="<?= $csrf_token ?>">
+                                            <button type="submit" class="dropdown-item text-center fw-bold" style="color: var(--accent); font-size: 0.8rem; background: none; border: none; width: 100%; padding: 8px 20px; cursor: pointer;">
+                                                Mark all as read
+                                            </button>
+                                        </form>
+                                    </li>
+                                <?php endif; ?>
+
                                 <?php if ($notif_count > 0): ?>
+                                    <?php if ($mention_count > 0): ?><li>
+                                            <hr class="dropdown-divider my-1">
+                                        </li><?php endif; ?>
                                     <li class="dropdown-header">
                                         <i class="bi bi-check2-square me-1"></i> Pending Tasks (<?= $notif_count ?>)
                                     </li>
@@ -221,7 +260,7 @@ $current_path = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
                                 <?php endif; ?>
 
                                 <?php if (($user_role === 'Manager' || $user_role === 'IT') && $reports_count > 0): ?>
-                                    <?php if ($notif_count > 0): ?><li>
+                                    <?php if ($mention_count > 0 || $notif_count > 0): ?><li>
                                             <hr class="dropdown-divider my-1">
                                         </li><?php endif; ?>
                                     <li class="dropdown-header">
